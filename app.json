@@ -18,6 +18,15 @@
     },
     "ios": {
       "bundleIdentifier": "br.org.ibpmcr.app"
-    }
+    },
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "955835bd-7624-48ce-b02e-6861b83006eb"
+      }
+    },
+    "owner": "matheusbarbosa860"
   }
 }
