@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "IBPM Carvalho Ramos",
+    "slug": "ibpm-carvalho-ramos",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "ibpmcr",
+    "userInterfaceStyle": "light",
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "android": {
+      "package": "br.org.ibpmcr.app"
+    },
+    "ios": {
+      "bundleIdentifier": "br.org.ibpmcr.app"
+    }
+  }
+}
