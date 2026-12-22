@@ -4,17 +4,28 @@
     "slug": "ibpm-carvalho-ramos",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "scheme": "ibpmcr",
     "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFDF9"
+    },
     "web": {
       "bundler": "metro",
-      "output": "static"
+      "output": "static",
+      "favicon": "./assets/icon.png"
     },
     "plugins": [
       "expo-router"
     ],
     "android": {
-      "package": "br.org.ibpmcr.app"
+      "package": "br.org.ibpmcr.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFDF9"
+      }
     },
     "ios": {
       "bundleIdentifier": "br.org.ibpmcr.app"
