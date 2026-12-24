@@ -1,0 +1,23 @@
+{
+  "name": "IBPM Carvalho Ramos",
+  "short_name": "IBPM CR",
+  "description": "Aplicativo oficial da Igreja Batista Pentecostal Mundial em Carvalho Ramos — Rio de Janeiro. Uma igreja de coração ardente!",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#14110F",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

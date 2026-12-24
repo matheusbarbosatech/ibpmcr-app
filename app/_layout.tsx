@@ -1,0 +1,70 @@
+import { Stack, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { TouchableOpacity, Text, StyleSheet } from 'react-native';
+import { AuthProvider } from '../lib/AuthContext';
+import { ToastProvider } from '../components/ui';
+import { colors, spacing } from '../theme/tokens';
+
+function SafeBackButton() {
+  const router = useRouter();
+  return (
+    <TouchableOpacity
+      onPress={() => {
+        if (router.canGoBack()) router.back();
+        else router.replace('/inicio');
+      }}
+      style={styles.backBtn}
+      accessibilityRole="button"
+    >
+      <Text style={styles.backText}>← Voltar</Text>
+    </TouchableOpacity>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <AuthProvider>
+      <ToastProvider>
+        <StatusBar style="light" backgroundColor={colors.navyDark} />
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: colors.navyDark },
+            headerTintColor: colors.textInverse,
+            headerTitleStyle: { fontWeight: '700' },
+            contentStyle: { backgroundColor: colors.bg },
+            headerLeft: () => <SafeBackButton />,
+          }}
+        >
+          <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="sou-novo" options={{ title: 'Sou Novo na IBPMCR' }} />
+          <Stack.Screen name="login" options={{ title: 'Entrar / Área do Membro' }} />
+          <Stack.Screen name="admin" options={{ title: 'Painel Pastoral & Liderança' }} />
+          <Stack.Screen name="cultos" options={{ title: 'Cultos & Anotações' }} />
+          <Stack.Screen name="biblia" options={{ title: 'Bíblia Sagrada' }} />
+          <Stack.Screen
+            name="face-a-face"
+            options={{
+              title: 'FACE A FACE • IBPMCR',
+              headerStyle: { backgroundColor: '#1E0A02' },
+              headerTintColor: '#E6B467',
+            }}
+          />
+        </Stack>
+      </ToastProvider>
+    </AuthProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  backBtn: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    marginRight: spacing.sm,
+  },
+  backText: {
+    color: colors.textInverse,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+});

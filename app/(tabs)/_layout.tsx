@@ -1,22 +1,218 @@
-import { Tabs } from 'expo-router';
-import { Text } from 'react-native';
+import { Tabs, useRouter } from 'expo-router';
+import { Platform, View, Image, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { useAuth } from '../../lib/AuthContext';
+import { AppIcon } from '../../components/ui';
+import { colors, spacing, radius } from '../../theme/tokens';
+
+function BrandHeaderTitle() {
+  return (
+    <View style={styles.brandRow}>
+      <Image
+        source={require('../../assets/icon.png')}
+        style={styles.brandIcon}
+        accessibilityLabel="Logo IBPM Carvalho Ramos"
+      />
+      <View>
+        <Text style={styles.brandTitle}>IBPM Carvalho Ramos</Text>
+        <Text style={styles.brandSub}>Uma igreja de coração ardente</Text>
+      </View>
+    </View>
+  );
+}
+
+function HeaderRightActions() {
+  const router = useRouter();
+  const { user, isAdmin, isLeaderOrAdmin } = useAuth();
+
+  return (
+    <View style={styles.headerActions}>
+      {isLeaderOrAdmin ? (
+        <TouchableOpacity
+          onPress={() => router.push('/admin')}
+          style={styles.adminPill}
+          accessibilityRole="button"
+        >
+          <AppIcon name="settings-outline" size={14} color={colors.textInverse} />
+          <Text style={styles.adminPillText}>{isAdmin ? 'Admin' : 'Líder'}</Text>
+        </TouchableOpacity>
+      ) : user ? (
+        <TouchableOpacity
+          onPress={() => router.push('/perfil')}
+          style={styles.ghostPill}
+          accessibilityRole="button"
+        >
+          <AppIcon name="person" size={14} color={colors.textInverse} />
+          <Text style={styles.ghostPillText}>Conta</Text>
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity
+          onPress={() => router.push('/login')}
+          style={styles.adminPill}
+          accessibilityRole="button"
+        >
+          <AppIcon name="lock-closed-outline" size={14} color={colors.textInverse} />
+          <Text style={styles.adminPillText}>Entrar</Text>
+        </TouchableOpacity>
+      )}
+
+      {Platform.OS === 'web' ? (
+        <TouchableOpacity
+          onPress={() => router.push('/')}
+          style={styles.ghostPill}
+          accessibilityRole="button"
+        >
+          <AppIcon name="globe-outline" size={14} color={colors.textInverseSoft} />
+          <Text style={styles.ghostPillText}>Site</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+}
 
 export default function TabLayout() {
   return (
     <Tabs
+      initialRouteName="inicio"
       screenOptions={{
-        tabBarActiveTintColor: '#B91C1C',
-        tabBarInactiveTintColor: '#71717A',
-        tabBarStyle: { backgroundColor: '#FFFFFF', borderTopColor: '#E4E4E7', height: 60, paddingBottom: 8 },
-        headerStyle: { backgroundColor: '#FFFFFF' },
-        headerTitleStyle: { fontWeight: '800', color: '#18181B' },
+        tabBarActiveTintColor: colors.heartRed,
+        tabBarInactiveTintColor: colors.textMuted,
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          height: Platform.OS === 'ios' ? 84 : 64,
+          paddingTop: 6,
+          paddingBottom: Platform.OS === 'ios' ? 24 : 8,
+        },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '700',
+        },
+        headerStyle: {
+          backgroundColor: colors.navyDark,
+          borderBottomWidth: 0,
+        },
+        headerTintColor: colors.textInverse,
+        headerTitleStyle: {
+          fontWeight: '700',
+          color: colors.textInverse,
+        },
+        headerRight: () => <HeaderRightActions />,
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Início', headerTitle: '♥ IBPM Carvalho Ramos', tabBarIcon: () => <Text>🏠</Text> }} />
-      <Tabs.Screen name="agenda" options={{ title: 'Agenda', headerTitle: 'Agenda & Eventos', tabBarIcon: () => <Text>📅</Text> }} />
-      <Tabs.Screen name="oracao" options={{ title: 'Oração', headerTitle: 'Mural de Oração', tabBarIcon: () => <Text>🙏</Text> }} />
-      <Tabs.Screen name="celulas" options={{ title: 'Células', headerTitle: 'Células & Ministérios', tabBarIcon: () => <Text>👥</Text> }} />
-      <Tabs.Screen name="perfil" options={{ title: 'Perfil', headerTitle: 'Área do Membro', tabBarIcon: () => <Text>👤</Text> }} />
+      <Tabs.Screen
+        name="inicio"
+        options={{
+          title: 'Início',
+          headerTitle: () => <BrandHeaderTitle />,
+          tabBarIcon: ({ color, focused }) => (
+            <AppIcon name={focused ? 'home' : 'home-outline'} size={22} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="agenda"
+        options={{
+          title: 'Agenda',
+          headerTitle: 'Agenda & Eventos',
+          tabBarIcon: ({ color, focused }) => (
+            <AppIcon name={focused ? 'calendar' : 'calendar-outline'} size={22} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="oracao"
+        options={{
+          title: 'Oração',
+          headerTitle: 'Mural de Oração',
+          tabBarIcon: ({ color, focused }) => (
+            <AppIcon name={focused ? 'heart' : 'heart-outline'} size={22} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="celulas"
+        options={{
+          title: 'Células',
+          headerTitle: 'Células & Ministérios',
+          tabBarIcon: ({ color, focused }) => (
+            <AppIcon name={focused ? 'people' : 'people-outline'} size={22} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="perfil"
+        options={{
+          title: 'Membro',
+          headerTitle: 'Membro & Contribuição',
+          tabBarIcon: ({ color, focused }) => (
+            <AppIcon
+              name={focused ? 'person-circle' : 'person-circle-outline'}
+              size={23}
+              color={color}
+            />
+          ),
+        }}
+      />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  brandIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#FFFFFF',
+  },
+  brandTitle: {
+    color: colors.textInverse,
+    fontSize: 15,
+    fontWeight: '700',
+    lineHeight: 18,
+  },
+  brandSub: {
+    color: colors.textInverseSoft,
+    fontSize: 11,
+    fontWeight: '500',
+    lineHeight: 14,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginRight: spacing.md,
+  },
+  adminPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+    backgroundColor: colors.heartRed,
+  },
+  adminPillText: {
+    color: colors.textInverse,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  ghostPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  ghostPillText: {
+    color: colors.textInverseSoft,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+});
