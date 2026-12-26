@@ -9,6 +9,8 @@ export interface PerfilMembro {
   role: 'membro' | 'lider' | 'admin';
   ministerio?: string | null;
   membro_desde?: string | null;
+  data_nascimento?: string | null;
+  data_casamento?: string | null;
 }
 
 interface AuthContextValue {

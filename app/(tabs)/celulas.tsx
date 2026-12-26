@@ -98,9 +98,10 @@ export default function CelulasScreen() {
   return (
     <ScreenContainer>
       <View style={styles.intro}>
-        <Text style={styles.introTitle}>Células & Pequenos Grupos</Text>
+        <Badge label="SEGUNDAS-FEIRAS • 19H30" tone="red" />
+        <Text style={styles.introTitle}>RCA — Reunião de Corações Ardentes</Text>
         <Text style={styles.introSub}>
-          Encontre uma célula perto da sua casa em Carvalho Ramos e região para crescer em comunhão.
+          Encontre uma RCA perto da sua casa em Campo Grande, Carvalho Ramos e região para crescer na Palavra, orar e viver comunhão real nos lares.
         </Text>
       </View>
 
@@ -108,7 +109,7 @@ export default function CelulasScreen() {
         <AppIcon name="search" size={18} color={colors.textMuted} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Buscar por bairro, dia ou nome da célula..."
+          placeholder="Buscar por bairro, condomínio, líder ou nome da RCA..."
           placeholderTextColor={colors.textMuted}
           value={busca}
           onChangeText={setBusca}

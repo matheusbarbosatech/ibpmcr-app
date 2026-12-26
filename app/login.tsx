@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View, Text, TextInput, Image, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
+import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { ScreenContainer, Card, Button, useToast } from '../components/ui';
 import { colors, spacing, radius, typography } from '../theme/tokens';
@@ -60,26 +61,16 @@ export default function LoginScreen() {
     }
   }
 
-  const DEMO_ACCOUNTS = [
-    { label: 'SuperAdmin (Matheus)', email: 'matheus@ibpmcr.org.br', dest: '/admin' as const },
-    { label: 'Pastor Anderson (Admin)', email: 'pastor@ibpmcr.org.br', dest: '/admin' as const },
-    { label: 'Líder Célula (Bruno)', email: 'lider.celula@ibpmcr.org.br', dest: '/perfil' as const },
-    { label: 'Membro (Ana Paula)', email: 'ana.membro@ibpmcr.org.br', dest: '/perfil' as const },
-  ];
-
-  async function quickDemoLogin(demoEmail: string, dest: '/admin' | '/perfil') {
-    setLoading(true);
-    const { error } = await signIn(demoEmail, 'Ibpm@2026');
-    setLoading(false);
-    if (error) {
-      showToast(
-        'Execute o script supabase_v1_3_completo.sql no Supabase para ativar as contas de teste.',
-        'error'
-      );
-    } else {
-      showToast('Acesso rápido autenticado!', 'success');
-      router.replace(dest);
+  async function recuperarSenha() {
+    if (!email.trim()) {
+      showToast('Digite seu e-mail acima e toque novamente em Esqueci minha senha.', 'info');
+      return;
     }
+    setLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
+    setLoading(false);
+    if (error) showToast(error.message, 'error');
+    else showToast('Link de redefinição enviado para o seu e-mail!', 'success');
   }
 
   return (
@@ -88,7 +79,7 @@ export default function LoginScreen() {
         <Image source={require('../assets/icon.png')} style={styles.logo} />
         <Text style={styles.brandTitle}>Área do Membro</Text>
         <Text style={styles.brandSub}>
-          Acesse sua carteirinha digital, escalas de ministério e (para pastores/secretaria) o painel administrativo.
+          Acesse sua carteirinha digital, datas de aniversário, escalas de ministério e (para pastores e líderes) o painel administrativo.
         </Text>
       </View>
 
@@ -116,7 +107,7 @@ export default function LoginScreen() {
               <Text style={styles.label}>Nome completo *</Text>
               <TextInput
                 style={styles.input}
-                placeholder="Ex: Matheus Barbosa"
+                placeholder="Ex: Maria Clara Silva"
                 placeholderTextColor={colors.textMuted}
                 value={nome}
                 onChangeText={setNome}
@@ -169,56 +160,29 @@ export default function LoginScreen() {
           onPress={handleSubmit}
           style={{ marginTop: spacing.xs }}
         />
-      </Card>
 
-      {/* ACESSO RÁPIDO 1-CLIQUE PARA TESTES (SuperAdmin / Pastor / Líder / Membro) */}
-      <Card style={{ gap: spacing.sm }}>
-        <Text style={styles.label}>Acesso Rápido (Contas de Teste — 1 Clique)</Text>
-        <Text style={styles.demoHint}>
-          Entre instantaneamente sem digitar senha (após rodar o SQL v1.3 no Supabase).
-        </Text>
-        <View style={styles.demoGrid}>
-          {DEMO_ACCOUNTS.map((acc) => (
-            <TouchableOpacity
-              key={acc.email}
-              disabled={loading}
-              onPress={() => quickDemoLogin(acc.email, acc.dest)}
-              style={styles.demoBtn}
-            >
-              <Text style={styles.demoBtnText}>{acc.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        {modo === 'login' ? (
+          <TouchableOpacity onPress={recuperarSenha} style={styles.forgotBtn}>
+            <Text style={styles.forgotText}>Esqueci minha senha</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        <TouchableOpacity onPress={() => router.push('/privacidade')} style={styles.privacyLink}>
+          <Text style={styles.privacyText}>
+            Ao continuar, você concorda com nossa Política de Privacidade (LGPD).
+          </Text>
+        </TouchableOpacity>
       </Card>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  brandHeader: {
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingTop: spacing.md,
-  },
-  logo: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.lg,
-  },
-  brandTitle: {
-    ...typography.h1,
-    color: colors.textPrimary,
-  },
-  brandSub: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    maxWidth: 360,
-  },
-  formCard: {
-    padding: spacing.xl,
-    gap: spacing.md,
-  },
+  brandHeader: { alignItems: 'center', gap: spacing.sm, paddingTop: spacing.md },
+  logo: { width: 64, height: 64, borderRadius: radius.lg },
+  brandTitle: { ...typography.h1, color: colors.textPrimary },
+  brandSub: { ...typography.caption, color: colors.textSecondary, textAlign: 'center', maxWidth: 360 },
+  formCard: { padding: spacing.xl, gap: spacing.md },
   tabsRow: {
     flexDirection: 'row',
     backgroundColor: colors.surfaceAlt,
@@ -226,23 +190,10 @@ const styles = StyleSheet.create({
     padding: 4,
     gap: 4,
   },
-  tabBtn: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-  },
-  tabBtnActive: {
-    backgroundColor: colors.navy,
-  },
-  tabText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textSecondary,
-  },
-  tabTextActive: {
-    color: colors.textInverse,
-  },
+  tabBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: radius.sm, alignItems: 'center' },
+  tabBtnActive: { backgroundColor: colors.navy },
+  tabText: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
+  tabTextActive: { color: colors.textInverse },
   field: { gap: 6 },
   label: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
   input: {
@@ -255,27 +206,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.textPrimary,
   },
-  demoHint: {
-    ...typography.caption,
-    color: colors.textMuted,
-  },
-  demoGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-    marginTop: 4,
-  },
-  demoBtn: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-  },
-  demoBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
+  forgotBtn: { alignSelf: 'center', paddingVertical: 4 },
+  forgotText: { fontSize: 13, fontWeight: '700', color: colors.heartRed },
+  privacyLink: { alignSelf: 'center', paddingTop: 4 },
+  privacyText: { fontSize: 11, color: colors.textMuted, textAlign: 'center', textDecorationLine: 'underline' },
 });

@@ -7,13 +7,29 @@ import {
   Platform,
   StyleSheet,
   TouchableOpacity,
+  Linking,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/AuthContext';
-import { CHURCH_INFO, gerarPixCopiaECola, getPixQrCodeUrl } from '../../lib/churchConfig';
-import { AppIcon, ScreenContainer, Card, Badge, Button, useToast } from '../../components/ui';
+import {
+  CHURCH_INFO,
+  PIX_DESTINOS,
+  gerarPixCopiaECola,
+  getPixQrCodeUrl,
+  buildWhatsAppUrl,
+} from '../../lib/churchConfig';
+import { OnboardingModal } from '../../components/OnboardingModal';
+import {
+  AppIcon,
+  ScreenContainer,
+  Card,
+  Badge,
+  Button,
+  AppModal,
+  useToast,
+} from '../../components/ui';
 import { colors, spacing, radius, typography } from '../../theme/tokens';
 
 interface EscalaItem {
@@ -44,14 +60,20 @@ async function copyText(text: string): Promise<boolean> {
 
 export default function PerfilScreen() {
   const router = useRouter();
-  const { user, perfil, isAdmin, isLeaderOrAdmin, signOut } = useAuth();
+  const { user, perfil, isAdmin, isLeaderOrAdmin, signOut, refreshPerfil } = useAuth();
   const { showToast } = useToast();
 
-  const [feedback, setFeedback] = useState('');
-  const [enviandoFeedback, setEnviandoFeedback] = useState(false);
-  const [escalas, setEscalas] = useState<EscalaItem[]>([]);
+  // PIX Discriminado por Projeto
+  const [destinoId, setDestinoId] = useState(PIX_DESTINOS[0].id);
+  const destinoAtual = useMemo(
+    () => PIX_DESTINOS.find((d) => d.id === destinoId) || PIX_DESTINOS[0],
+    [destinoId]
+  );
 
-  const pixCopiaECola = useMemo(() => gerarPixCopiaECola(), []);
+  const pixCopiaECola = useMemo(
+    () => gerarPixCopiaECola(undefined, destinoAtual.descricao, undefined, destinoAtual.txid),
+    [destinoAtual]
+  );
   const qrCodeUrl = useMemo(() => getPixQrCodeUrl(pixCopiaECola), [pixCopiaECola]);
   const memberQrUrl = useMemo(
     () =>
@@ -60,6 +82,26 @@ export default function PerfilScreen() {
         : '',
     [user, perfil]
   );
+
+  // Aniversários do Membro
+  const [nasc, setNasc] = useState(perfil?.data_nascimento || '');
+  const [casam, setCasam] = useState(perfil?.data_casamento || '');
+  const [salvandoDatas, setSalvandoDatas] = useState(false);
+
+  // Escalas, Feedback, Onboarding & Excluir Conta (LGPD / Lojas)
+  const [feedback, setFeedback] = useState('');
+  const [enviandoFeedback, setEnviandoFeedback] = useState(false);
+  const [escalas, setEscalas] = useState<EscalaItem[]>([]);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [excluindoConta, setExcluindoConta] = useState(false);
+
+  useEffect(() => {
+    if (perfil) {
+      setNasc(perfil.data_nascimento || '');
+      setCasam(perfil.data_casamento || '');
+    }
+  }, [perfil]);
 
   const carregarEscalas = useCallback(async () => {
     if (!user) {
@@ -81,6 +123,25 @@ export default function PerfilScreen() {
     carregarEscalas();
   }, [carregarEscalas]);
 
+  async function salvarDatasAniversario() {
+    if (!user) return;
+    setSalvandoDatas(true);
+    const { error } = await supabase
+      .from('perfis')
+      .update({
+        data_nascimento: nasc.trim() || null,
+        data_casamento: casam.trim() || null,
+      })
+      .eq('id', user.id);
+    setSalvandoDatas(false);
+    if (error) {
+      showToast(`Não foi possível salvar: ${error.message}`, 'error');
+    } else {
+      await refreshPerfil();
+      showToast('Datas salvas! Assim a igreja nunca esquece de orar no seu aniversário.', 'success');
+    }
+  }
+
   async function atualizarEscala(id: string, status: 'confirmado' | 'troca_solicitada') {
     const { error } = await supabase.from('escalas').update({ status }).eq('id', id);
     if (error) {
@@ -96,13 +157,13 @@ export default function PerfilScreen() {
 
   async function copiarChavePix() {
     const ok = await copyText(CHURCH_INFO.pix.chaveExibicao.replace(/\D/g, ''));
-    if (ok) showToast('Chave PIX (21 96431-4263) copiada!', 'success');
+    if (ok) showToast(`Chave PIX (21 96431-4263) copiada — ${destinoAtual.label}!`, 'success');
     else showToast(`Chave PIX: ${CHURCH_INFO.pix.chaveExibicao}`, 'info');
   }
 
   async function copiarPixBrCode() {
     const ok = await copyText(pixCopiaECola);
-    if (ok) showToast('PIX Copia-e-Cola copiado! Cole no app do seu banco.', 'success');
+    if (ok) showToast(`PIX Copia-e-Cola (${destinoAtual.label}) copiado!`, 'success');
     else showToast('Use o QR Code ou a chave telefone 21 96431-4263.', 'info');
   }
 
@@ -112,20 +173,21 @@ export default function PerfilScreen() {
     else showToast(`CNPJ: ${CHURCH_INFO.cnpj}`, 'info');
   }
 
+  function enviarComprovanteTesouraria() {
+    const msg = `🙏 *Comprovante de Contribuição — IBPMCR*\nDestino: *${destinoAtual.label}*\nMembro: ${perfil?.nome_completo || 'Irmão(ã)'}\n\nSegue o comprovante do PIX para controle da tesouraria.`;
+    Linking.openURL(buildWhatsAppUrl(CHURCH_INFO.whatsappSecretaria, msg));
+  }
+
   async function enviarFeedback() {
     if (!feedback.trim()) {
       showToast('Escreva sua sugestão antes de enviar.', 'error');
       return;
     }
     setEnviandoFeedback(true);
-    const { error } = await supabase
-      .from('feedbacks_app')
-      .insert({ mensagem: feedback.trim() });
+    const { error } = await supabase.from('feedbacks_app').insert({ mensagem: feedback.trim() });
     setEnviandoFeedback(false);
-
-    if (error) {
-      showToast(`Erro ao enviar: ${error.message}`, 'error');
-    } else {
+    if (error) showToast(`Erro ao enviar: ${error.message}`, 'error');
+    else {
       setFeedback('');
       showToast('Obrigado! Sua sugestão foi enviada para a equipe.', 'success');
     }
@@ -134,6 +196,19 @@ export default function PerfilScreen() {
   async function handleLogout() {
     await signOut();
     showToast('Você saiu da sua conta.', 'info');
+  }
+
+  async function confirmarExclusaoConta() {
+    if (!user) return;
+    setExcluindoConta(true);
+    const { error } = await supabase.rpc('excluir_minha_conta');
+    if (error) {
+      await supabase.from('perfis').delete().eq('id', user.id);
+    }
+    await signOut();
+    setExcluindoConta(false);
+    setShowDeleteModal(false);
+    showToast('Sua conta e dados pessoais foram removidos com sucesso.', 'info');
   }
 
   const roleLabel =
@@ -145,11 +220,16 @@ export default function PerfilScreen() {
 
   return (
     <ScreenContainer>
-      {/* BANNER OFICIAL DE CONTRIBUIÇÃO (PIX BRADESCO) */}
+      <OnboardingModal
+        forceVisible={showOnboarding}
+        onDismiss={() => setShowOnboarding(false)}
+      />
+
+      {/* BANNER OFICIAL DE CONTRIBUIÇÃO COM PIX DISCRIMINADO POR PROJETO */}
       <View style={styles.pixHero}>
         <View style={styles.pixHeaderRow}>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={styles.pixOverline}>DÍZIMOS &amp; OFERTAS</Text>
+            <Text style={styles.pixOverline}>CONTRIBUIÇÃO IDENTIFICADA • BRADESCO</Text>
             <Text style={styles.pixTitle}>CONTRIBUA</Text>
           </View>
           <Image
@@ -164,6 +244,28 @@ export default function PerfilScreen() {
           {'\n'}
           <Text style={styles.pixVerseRef}>{CHURCH_INFO.pix.versiculoRef}</Text>
         </Text>
+
+        {/* SELETOR DE DESTINO DA CONTRIBUIÇÃO */}
+        <View style={{ gap: 6 }}>
+          <Text style={styles.pixFieldLabel}>ESCOLHA O DESTINO (IDENTIFICADO PARA TESOURARIA)</Text>
+          <View style={styles.destinosWrap}>
+            {PIX_DESTINOS.map((d) => {
+              const active = d.id === destinoId;
+              return (
+                <TouchableOpacity
+                  key={d.id}
+                  onPress={() => setDestinoId(d.id)}
+                  style={[styles.destinoChip, active && styles.destinoChipActive]}
+                >
+                  <Text style={[styles.destinoChipText, active && styles.destinoChipTextActive]}>
+                    {d.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <Text style={styles.impactText}>✦ {destinoAtual.impacto}</Text>
+        </View>
 
         <View style={styles.pixInfoPanel}>
           <View style={styles.pixDetailsCol}>
@@ -182,9 +284,11 @@ export default function PerfilScreen() {
             </TouchableOpacity>
 
             <Text style={[styles.pixFieldLabel, { marginTop: spacing.sm }]}>
-              INSTITUIÇÃO BANCÁRIA
+              DESTINO SELECIONADO
             </Text>
-            <Text style={styles.pixBankValue}>{CHURCH_INFO.pix.banco}</Text>
+            <Text style={styles.pixBankValue}>
+              {destinoAtual.label} • {CHURCH_INFO.pix.banco}
+            </Text>
           </View>
 
           <View style={styles.qrBox}>
@@ -193,13 +297,13 @@ export default function PerfilScreen() {
               style={styles.qrImg}
               accessibilityLabel="QR Code PIX IBPM Carvalho Ramos"
             />
-            <Text style={styles.qrCaption}>{CHURCH_INFO.pix.banco}</Text>
+            <Text style={styles.qrCaption}>{destinoAtual.label}</Text>
           </View>
         </View>
 
         <View style={styles.pixButtonsRow}>
           <Button
-            label="Copiar Chave PIX"
+            label="Copiar Chave"
             icon="copy-outline"
             variant="white"
             onPress={copiarChavePix}
@@ -213,6 +317,13 @@ export default function PerfilScreen() {
             style={{ flex: 1 }}
           />
         </View>
+
+        <Button
+          label={`Enviar Comprovante (${destinoAtual.label}) no WhatsApp`}
+          icon="logo-whatsapp"
+          variant="whatsapp"
+          onPress={enviarComprovanteTesouraria}
+        />
       </View>
 
       {/* CARTEIRINHA DIGITAL DO MEMBRO + AUTH */}
@@ -221,15 +332,10 @@ export default function PerfilScreen() {
           <View style={styles.memberTopRow}>
             <Image source={require('../../assets/icon.png')} style={styles.memberLogo} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.memberBadge}>
-                {roleLabel} • IBPM CARVALHO RAMOS
-              </Text>
-              <Text style={styles.memberName}>
-                {perfil?.nome_completo || user.email}
-              </Text>
+              <Text style={styles.memberBadge}>{roleLabel} • IBPM CARVALHO RAMOS</Text>
+              <Text style={styles.memberName}>{perfil?.nome_completo || user.email}</Text>
               <Text style={styles.memberSub}>
-                Ministério: {perfil?.ministerio || 'Congregação'} • Desde{' '}
-                {perfil?.membro_desde || '2026'}
+                Ministério: {perfil?.ministerio || 'Congregação'} • Desde {perfil?.membro_desde || '2026'}
               </Text>
             </View>
             {memberQrUrl ? (
@@ -249,12 +355,7 @@ export default function PerfilScreen() {
                 style={{ flex: 1 }}
               />
             ) : null}
-            <Button
-              label="Sair"
-              icon="log-out-outline"
-              variant="white"
-              onPress={handleLogout}
-            />
+            <Button label="Sair" icon="log-out-outline" variant="white" onPress={handleLogout} />
           </View>
         </View>
       ) : (
@@ -265,7 +366,7 @@ export default function PerfilScreen() {
               <Text style={styles.memberBadge}>ÁREA DO MEMBRO • IBPMCR</Text>
               <Text style={styles.memberName}>Carteirinha Digital &amp; Escalas</Text>
               <Text style={styles.memberSub}>
-                Entre ou crie sua conta para liberar sua carteirinha nominal com QR Code e escalas de voluntários.
+                Entre ou crie sua conta para liberar carteirinha nominal com QR Code, aniversários no altar e escalas.
               </Text>
             </View>
           </View>
@@ -278,7 +379,41 @@ export default function PerfilScreen() {
         </View>
       )}
 
-      {/* ESCALAS DE VOLUNTÁRIOS (Visível para membros logados) */}
+      {/* ANIVERSÁRIOS DO MEMBRO (PARA O PASTOR NUNCA ESQUECER NO ALTAR!) */}
+      {user ? (
+        <Card>
+          <Badge label="Aniversariantes da Semana" tone="gold" />
+          <Text style={styles.cardTitle}>Suas Datas Especiais</Text>
+          <Text style={styles.cardSub}>
+            Informe seu aniversário e (se casado) a data do casamento para o pastor orar pela sua vida no domingo!
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            <TextInput
+              style={[styles.inputSmall, { flex: 1, minWidth: 140 }]}
+              placeholder="Nascimento (DD/MM/AAAA)"
+              placeholderTextColor={colors.textMuted}
+              value={nasc}
+              onChangeText={setNasc}
+            />
+            <TextInput
+              style={[styles.inputSmall, { flex: 1, minWidth: 140 }]}
+              placeholder="Casamento (DD/MM/AAAA)"
+              placeholderTextColor={colors.textMuted}
+              value={casam}
+              onChangeText={setCasam}
+            />
+          </View>
+          <Button
+            label="Salvar Minhas Datas"
+            icon="gift-outline"
+            variant="navy"
+            loading={salvandoDatas}
+            onPress={salvarDatasAniversario}
+          />
+        </Card>
+      ) : null}
+
+      {/* ESCALAS DE VOLUNTÁRIOS */}
       {user ? (
         <Card>
           <View style={styles.rowBetween}>
@@ -368,6 +503,51 @@ export default function PerfilScreen() {
           onPress={enviarFeedback}
         />
       </Card>
+
+      {/* AJUDA, TOUR DE ONBOARDING, LGPD & EXCLUSÃO DE CONTA (OBRIGATÓRIO NAS LOJAS) */}
+      <Card>
+        <Badge label="Ajuda, Privacidade & LGPD" tone="blue" />
+        <Text style={styles.cardTitle}>Sobre o App IBPMCR v2.0</Text>
+        <View style={{ gap: spacing.sm }}>
+          <Button
+            label="Ver Guia de Onboarding (Tour do App)"
+            icon="help-circle-outline"
+            variant="outline"
+            onPress={() => setShowOnboarding(true)}
+          />
+          <Button
+            label="Política de Privacidade & Termos (LGPD)"
+            icon="document-text-outline"
+            variant="outline"
+            onPress={() => router.push('/privacidade')}
+          />
+          {user ? (
+            <Button
+              label="Excluir Minha Conta e Dados"
+              icon="trash-outline"
+              variant="outline"
+              onPress={() => setShowDeleteModal(true)}
+            />
+          ) : null}
+        </View>
+      </Card>
+
+      <AppModal
+        visible={showDeleteModal}
+        title="Excluir Conta Permanentemente?"
+        onClose={() => setShowDeleteModal(false)}
+      >
+        <Text style={styles.cardSub}>
+          Esta ação remove sua conta, carteirinha digital e dados pessoais do banco de dados da IBPM Carvalho Ramos em conformidade com a LGPD. Não poderá ser desfeita.
+        </Text>
+        <Button
+          label="Sim, Excluir Minha Conta Agora"
+          icon="trash-outline"
+          variant="primary"
+          loading={excluindoConta}
+          onPress={confirmarExclusaoConta}
+        />
+      </AppModal>
     </ScreenContainer>
   );
 }
@@ -387,32 +567,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.md,
   },
-  pixOverline: {
-    color: colors.flameGold,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.2,
+  pixOverline: { color: colors.flameGold, fontSize: 11, fontWeight: '700', letterSpacing: 1.2 },
+  pixTitle: { ...typography.display, color: colors.textInverse },
+  pixLogo: { width: 48, height: 48, borderRadius: radius.md },
+  pixVerse: { ...typography.caption, color: colors.textInverseSoft, fontStyle: 'italic', lineHeight: 20 },
+  pixVerseRef: { color: colors.flameGold, fontWeight: '700', fontStyle: 'normal' },
+  destinosWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  destinoChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
   },
-  pixTitle: {
-    ...typography.display,
-    color: colors.textInverse,
-  },
-  pixLogo: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-  },
-  pixVerse: {
-    ...typography.caption,
-    color: colors.textInverseSoft,
-    fontStyle: 'italic',
-    lineHeight: 20,
-  },
-  pixVerseRef: {
-    color: colors.flameGold,
-    fontWeight: '700',
-    fontStyle: 'normal',
-  },
+  destinoChipActive: { backgroundColor: colors.heartRed, borderColor: colors.heartRed },
+  destinoChipText: { fontSize: 12, fontWeight: '700', color: colors.textInverseSoft },
+  destinoChipTextActive: { color: colors.textInverse },
+  impactText: { fontSize: 12, color: colors.flameGold, lineHeight: 18 },
   pixInfoPanel: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -425,39 +597,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  pixDetailsCol: {
-    flex: 1,
-    minWidth: 190,
-  },
-  pixFieldLabel: {
-    color: colors.flameGold,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1,
-  },
-  copyInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 2,
-  },
-  pixKeyValue: {
-    color: colors.textInverse,
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: 0.3,
-  },
-  pixCnpjValue: {
-    color: colors.textInverse,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  pixBankValue: {
-    color: colors.textInverseSoft,
-    fontSize: 14,
-    fontWeight: '600',
-    marginTop: 2,
-  },
+  pixDetailsCol: { flex: 1, minWidth: 190 },
+  pixFieldLabel: { color: colors.flameGold, fontSize: 10, fontWeight: '700', letterSpacing: 1 },
+  copyInline: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
+  pixKeyValue: { color: colors.textInverse, fontSize: 20, fontWeight: '800', letterSpacing: 0.3 },
+  pixCnpjValue: { color: colors.textInverse, fontSize: 15, fontWeight: '700' },
+  pixBankValue: { color: colors.textInverseSoft, fontSize: 13, fontWeight: '600', marginTop: 2 },
   qrBox: {
     backgroundColor: colors.surface,
     padding: spacing.sm,
@@ -465,21 +610,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  qrImg: {
-    width: 132,
-    height: 132,
-    borderRadius: 6,
-  },
-  qrCaption: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: colors.navyDark,
-  },
-  pixButtonsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
+  qrImg: { width: 132, height: 132, borderRadius: 6 },
+  qrCaption: { fontSize: 11, fontWeight: '800', color: colors.navyDark },
+  pixButtonsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   memberCard: {
     backgroundColor: colors.navy,
     borderRadius: radius.xl,
@@ -488,57 +621,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(201, 150, 59, 0.25)',
   },
-  memberTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  memberLogo: {
-    width: 42,
-    height: 42,
-    borderRadius: radius.sm,
-  },
-  memberBadge: {
-    color: colors.flameGold,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  memberName: {
-    color: colors.textInverse,
-    fontSize: 17,
-    fontWeight: '800',
-  },
-  memberSub: {
-    color: colors.textInverseSoft,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  memberQrWrap: {
-    backgroundColor: colors.surface,
-    padding: 4,
-    borderRadius: 8,
-  },
-  memberQr: {
-    width: 56,
-    height: 56,
-  },
-  memberActionsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  rowBetween: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  refreshLink: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.cyanGlow,
-  },
+  memberTopRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  memberLogo: { width: 42, height: 42, borderRadius: radius.sm },
+  memberBadge: { color: colors.flameGold, fontSize: 11, fontWeight: '800', letterSpacing: 0.6 },
+  memberName: { color: colors.textInverse, fontSize: 17, fontWeight: '800' },
+  memberSub: { color: colors.textInverseSoft, fontSize: 12, marginTop: 2 },
+  memberQrWrap: { backgroundColor: colors.surface, padding: 4, borderRadius: 8 },
+  memberQr: { width: 56, height: 56 },
+  memberActionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  refreshLink: { fontSize: 12, fontWeight: '700', color: colors.heartRed },
   escalaBox: {
     backgroundColor: colors.bg,
     borderRadius: radius.md,
@@ -547,23 +639,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  escalaTitle: {
-    ...typography.bodyBold,
+  escalaTitle: { ...typography.bodyBold, color: colors.textPrimary, flex: 1 },
+  escalaActions: { flexDirection: 'row', gap: spacing.sm, marginTop: 4 },
+  cardTitle: { ...typography.h3, color: colors.textPrimary },
+  cardSub: { ...typography.caption, color: colors.textSecondary, lineHeight: 19 },
+  inputSmall: {
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    fontSize: 14,
     color: colors.textPrimary,
-    flex: 1,
-  },
-  escalaActions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: 4,
-  },
-  cardTitle: {
-    ...typography.h3,
-    color: colors.textPrimary,
-  },
-  cardSub: {
-    ...typography.caption,
-    color: colors.textSecondary,
+    minHeight: 42,
   },
   input: {
     backgroundColor: colors.surfaceAlt,

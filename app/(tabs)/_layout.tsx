@@ -132,8 +132,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="celulas"
         options={{
-          title: 'Células',
-          headerTitle: 'Células & Ministérios',
+          title: 'RCA',
+          headerTitle: 'RCA — Corações Ardentes',
           tabBarIcon: ({ color, focused }) => (
             <AppIcon name={focused ? 'people' : 'people-outline'} size={22} color={color} />
           ),

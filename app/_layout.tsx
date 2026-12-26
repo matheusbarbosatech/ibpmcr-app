@@ -42,6 +42,9 @@ export default function RootLayout() {
           <Stack.Screen name="admin" options={{ title: 'Painel Pastoral & Liderança' }} />
           <Stack.Screen name="cultos" options={{ title: 'Cultos & Anotações' }} />
           <Stack.Screen name="biblia" options={{ title: 'Bíblia Sagrada' }} />
+          <Stack.Screen name="cantina" options={{ title: 'Cantina de Hoje' }} />
+          <Stack.Screen name="comunidade" options={{ title: 'Comunidade, Missões & Rifas' }} />
+          <Stack.Screen name="privacidade" options={{ title: 'Privacidade & Termos (LGPD)' }} />
           <Stack.Screen
             name="face-a-face"
             options={{

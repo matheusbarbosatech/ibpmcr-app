@@ -81,20 +81,20 @@ export default function InstitutionalLandingPage() {
 
   const recursosApp = [
     {
-      titulo: 'Agenda & Inscrições',
-      detalhe: 'Confirme presença nos cultos especiais, batismos e eventos da igreja.',
+      titulo: 'Culto ao Vivo, Bíblia & Anotações',
+      detalhe: 'Assista aos cultos do YouTube sem sair do app, leia a Bíblia e salve anotações.',
     },
     {
-      titulo: 'Mural de Oração',
-      detalhe: 'Envie pedidos públicos para a igreja interceder ou em sigilo aos pastores.',
+      titulo: 'Cantina Digital & PIX Exato',
+      detalhe: 'Veja o cardápio do culto, reserve salgados/bebidas e retire sem fila no balcão.',
     },
     {
-      titulo: 'Células nos Lares',
-      detalhe: 'Busque uma célula por bairro ou dia da semana e fale direto no WhatsApp.',
+      titulo: 'Refúgio Silencioso, Oração & Gabinete',
+      detalhe: 'Botões anônimos de socorro em 1 toque, mural de clamor, testemunhos e gabinete pastoral.',
     },
     {
-      titulo: 'Área do Membro & Escalas',
-      detalhe: 'Carteirinha digital com QR Code e confirmação de escalas de ministério.',
+      titulo: 'RCA, Face a Face & Comunidade',
+      detalhe: 'Reunião de Corações Ardentes (Segundas 19h30), inscrições, rifas, missões e trilha de batismo.',
     },
   ];
 
@@ -291,7 +291,7 @@ export default function InstitutionalLandingPage() {
             <View style={styles.scheduleCol}>
               {CHURCH_INFO.horariosFixos.map((h, i) => (
                 <View
-                  key={h.dia}
+                  key={`${h.dia}-${h.titulo}`}
                   style={[
                     styles.scheduleRow,
                     i === CHURCH_INFO.horariosFixos.length - 1 && { borderBottomWidth: 0 },
@@ -411,6 +411,12 @@ export default function InstitutionalLandingPage() {
             </TouchableOpacity>
             <TouchableOpacity onPress={() => router.push('/inicio')}>
               <Text style={styles.footerLink}>WebApp</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => router.push('/cantina')}>
+              <Text style={styles.footerLink}>Cantina</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => router.push('/privacidade')}>
+              <Text style={styles.footerLink}>Privacidade</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => router.push('/admin')}>
               <Text style={styles.footerLink}>Admin</Text>

@@ -50,7 +50,17 @@ export type AppIconName =
   | 'log-out-outline'
   | 'trash-outline'
   | 'add-circle-outline'
-  | 'settings-outline';
+  | 'settings-outline'
+  | 'restaurant-outline'
+  | 'gift-outline'
+  | 'stats-chart-outline'
+  | 'document-text-outline'
+  | 'help-circle-outline'
+  | 'moon-outline'
+  | 'briefcase-outline'
+  | 'medkit-outline'
+  | 'ticket-outline'
+  | 'star-outline';
 
 type SvgSpec = {
   filled?: boolean;
@@ -310,6 +320,64 @@ const SVG_ICONS: Record<AppIconName, SvgSpec> = {
       'M19.07 4.93l-1.41 1.41',
     ],
     circles: [{ cx: 12, cy: 12, r: 4 }],
+  },
+  'restaurant-outline': {
+    paths: [
+      'M4 3v7a3 3 0 0 0 6 0V3',
+      'M7 3v18',
+      'M18 3v18',
+      'M18 3a4 4 0 0 0-4 4v5h4',
+    ],
+  },
+  'gift-outline': {
+    paths: [
+      'M20 12v10H4V12',
+      'M2 7h20v5H2z',
+      'M12 22V7',
+      'M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7z',
+      'M12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z',
+    ],
+  },
+  'stats-chart-outline': {
+    paths: ['M4 20h16', 'M7 16v-5', 'M12 16V7', 'M17 16v-8'],
+  },
+  'document-text-outline': {
+    paths: [
+      'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z',
+      'M14 2v6h6',
+      'M8 13h8',
+      'M8 17h6',
+    ],
+  },
+  'help-circle-outline': {
+    paths: ['M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3', 'M12 17h.01'],
+    circles: [{ cx: 12, cy: 12, r: 10 }],
+  },
+  'moon-outline': {
+    paths: ['M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'],
+  },
+  'briefcase-outline': {
+    paths: [
+      'M3 7h18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z',
+      'M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
+    ],
+  },
+  'medkit-outline': {
+    paths: [
+      'M3 7h18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z',
+      'M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
+      'M12 11v6',
+      'M9 14h6',
+    ],
+  },
+  'ticket-outline': {
+    paths: [
+      'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4V7z',
+      'M13 5v14',
+    ],
+  },
+  'star-outline': {
+    paths: ['M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1L12 2z'],
   },
 };
 

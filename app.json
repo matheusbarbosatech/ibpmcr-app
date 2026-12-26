@@ -2,7 +2,7 @@
   "expo": {
     "name": "IBPM Carvalho Ramos",
     "slug": "ibpm-carvalho-ramos",
-    "version": "1.4.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "ibpmcr",
@@ -26,13 +26,16 @@
     ],
     "android": {
       "package": "br.org.ibpmcr.app",
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
       }
     },
     "ios": {
-      "bundleIdentifier": "br.org.ibpmcr.app"
+      "bundleIdentifier": "br.org.ibpmcr.app",
+      "buildNumber": "2",
+      "supportsTablet": true
     },
     "extra": {
       "router": {

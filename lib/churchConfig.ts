@@ -1,15 +1,17 @@
 /**
  * Dados Oficiais da Igreja Batista Pentecostal Mundial em Carvalho Ramos (IBPM CR)
- * + Gerador de PIX Copia-e-Cola padrão Banco Central (EMV / BR Code com CRC16-CCITT)
+ * Atualizado com o Product Discovery real dos 84 cultos de 2026 + Gerador PIX BACEN EMV/BR Code
  */
 
 export const CHURCH_INFO = {
   nomeCurto: 'IBPM Carvalho Ramos',
   nomeCompleto: 'Igreja Batista Pentecostal Mundial em Carvalho Ramos',
   lema: 'Uma igreja de coração ardente!',
+  saudacao: 'Príncipes e princesas de coração ardente • Maranata!',
   cnpj: '30.039.267/0002-34',
   endereco: 'Rua Punta Del Este, 18 — Campo Grande (Carvalho Ramos)',
   cidadeUf: 'Rio de Janeiro — RJ • CEP 23078-415',
+  centroComunhao: 'Centro de Comunhão IBPMCR — Bairro Salim (Campo Grande, RJ)',
   googleMapsUrl:
     'https://www.google.com/maps/search/?api=1&query=Rua+Punta+Del+Este+18+Campo+Grande+Rio+de+Janeiro+RJ',
   youtubeUrl: 'https://www.youtube.com/@ibpmcr',
@@ -20,9 +22,10 @@ export const CHURCH_INFO = {
   facebookUrl: 'https://www.facebook.com/share/6PpsGN2sFhuoUgYa/',
   linktreeUrl: 'https://linktr.ee/ibpmcr',
   whatsappSecretaria: '5521964314263',
+  whatsappIntercessao: '5521989913903',
   pix: {
     chaveExibicao: '21 96431-4263',
-    chaveEmv: '+5521964314263', // Chave Telefone no padrão E.164 exigido pelo BACEN
+    chaveEmv: '+5521964314263', // Padrão E.164 exigido pelo BACEN
     tipoChave: 'Telefone / Celular',
     banco: 'Banco Bradesco',
     titular: 'IBPM CARVALHO RAMOS',
@@ -31,16 +34,167 @@ export const CHURCH_INFO = {
       '"Cada um dê conforme determinou em seu coração, não com pesar ou por obrigação, pois Deus ama quem dá com alegria."',
     versiculoRef: '2 Coríntios 9:7',
   },
+  historia: {
+    fundacao: '27 de junho de 2009',
+    marcos: [
+      'Origens em 2002 e 1º culto em 27/06/2009 na casa do irmão Júlio e da irmã Cátia.',
+      'Crescemos de uma pequena lojinha e garagem até o templo próprio na Rua Punta Del Este, 18.',
+      'Em 2027 celebramos 18 anos de caminhada — com o Centro de Comunhão no Salim, a Escola Corações Ardentes (Tingui), obra missionária no Sertão do Piauí e extensão em Portugal.',
+    ],
+  },
   horariosFixos: [
-    { dia: 'Domingo', horario: '18:00', titulo: 'Domingo de Celebração' },
+    { dia: 'Domingo', horario: '18:00', titulo: 'Domingo de Celebração (1º Dom: Santa Ceia • LIBRAS)' },
+    { dia: 'Domingo', horario: '09:00', titulo: 'EBD (Escola Bíblica Dominical) & Aulas de Batismo' },
     { dia: 'Quarta-feira', horario: '19:30', titulo: 'Quarta Profética — Culto de Poder e Milagres' },
+    { dia: 'Quarta-feira', horario: '08:00', titulo: 'Jardim de Oração (08h às 09h • ideal para quem trabalha por escala)' },
+    { dia: 'Segunda-feira', horario: '19:30', titulo: 'RCA — Reunião de Corações Ardentes (nos lares)' },
+    { dia: 'Terça-feira', horario: '19:00', titulo: 'Missões: Sopão Solidário (saída na porta do templo)' },
+    { dia: 'Domingo', horario: '06:30', titulo: 'Missões: Café Social para Pessoas em Situação de Rua' },
+  ],
+  agendaEspecial2027: [
+    { titulo: 'Culto da Virada & Ceia da Gratidão', data: '31 de Dezembro • 21h30', local: 'Templo IBPMCR' },
+    { titulo: '8 Dias de Clamor — Novos Começos', data: '03 a 10 de Janeiro de 2027 • 19h30', local: 'Templo IBPMCR (8 cultos seguidos)' },
+    { titulo: 'Santa Ceia de Janeiro (Encerramento)', data: '10 de Janeiro de 2027 • 18h00', local: 'Templo IBPMCR' },
+    { titulo: 'Conferência da Família (3 Noites)', data: 'Maio de 2027', local: 'Templo IBPMCR' },
+    { titulo: 'Festividade de 18 Anos da IBPMCR', data: 'Agosto / Novembro de 2027', local: 'Templo & Sítio (3 dias)' },
   ],
 } as const;
+
+export interface PixDestino {
+  id: string;
+  label: string;
+  txid: string;
+  descricao: string;
+  impacto: string;
+}
+
+export const PIX_DESTINOS: PixDestino[] = [
+  {
+    id: 'dizimo',
+    label: 'Dízimo',
+    txid: 'IBPMDIZIMO',
+    descricao: 'DIZIMO IBPMCR',
+    impacto: 'Sustenta a casa de Deus, templo climatizado, ministérios e obras.',
+  },
+  {
+    id: 'oferta',
+    label: 'Oferta Geral',
+    txid: 'IBPMOFERTA',
+    descricao: 'OFERTA IBPMCR',
+    impacto: 'Semeia nos projetos semanais, evangelismo e acolhimento da igreja.',
+  },
+  {
+    id: 'acao_social',
+    label: 'Ação Social',
+    txid: 'IBPMSOCIAL',
+    descricao: 'ACAO SOCIAL IBPMCR',
+    impacto: 'Cestas básicas, remédios para irmãos e Café Social / Sopão em Campo Grande.',
+  },
+  {
+    id: 'missoes',
+    label: 'Missões (Piauí)',
+    txid: 'IBPMMISSOES',
+    descricao: 'MISSOES PIAUI IBPMCR',
+    impacto: 'Mantém nossa obra missionária no Sertão do Piauí e caravanas.',
+  },
+  {
+    id: 'obras',
+    label: 'Centro de Comunhão',
+    txid: 'IBPMOBRAS',
+    descricao: 'CENTRO COMUNHAO',
+    impacto: 'Manutenção e estrutura do nosso Centro de Comunhão no Salim.',
+  },
+  {
+    id: 'midia',
+    label: 'Mídia & LIBRAS',
+    txid: 'IBPMMIDIA',
+    descricao: 'MIDIA LIBRAS IBPMCR',
+    impacto: 'Câmera profissional para lives e transmissão inclusiva com LIBRAS.',
+  },
+];
+
+export interface CantinaItemSeed {
+  id: string;
+  nome: string;
+  descricao: string;
+  preco: number;
+  categoria: string;
+  ativo: boolean;
+  esgotado: boolean;
+}
+
+export const CANTINA_DEFAULT_ITEMS: CantinaItemSeed[] = [
+  {
+    id: 'seed-coxinha',
+    nome: 'Combo Coxinha de Galinha + Refri',
+    descricao: 'Coxinha quentinha + copo de refrigerante ou suco',
+    preco: 8,
+    categoria: 'Combo R$ 8',
+    ativo: true,
+    esgotado: false,
+  },
+  {
+    id: 'seed-aipim',
+    nome: 'Combo Bolinho de Aipim c/ Carne Seca + Refri',
+    descricao: 'Bolinho artesanal recheado + copo de refrigerante',
+    preco: 8,
+    categoria: 'Combo R$ 8',
+    ativo: true,
+    esgotado: false,
+  },
+  {
+    id: 'seed-empadao',
+    nome: 'Combo Empadão da Cerdileia + Refri',
+    descricao: 'Empadão caseiro tradicional da igreja + guaraná',
+    preco: 8,
+    categoria: 'Combo R$ 8',
+    ativo: true,
+    esgotado: false,
+  },
+  {
+    id: 'seed-minipizza',
+    nome: 'Combo Mini Pizza + Refri',
+    descricao: 'Mini pizza assada na hora + copo de refrigerante',
+    preco: 8,
+    categoria: 'Combo R$ 8',
+    ativo: true,
+    esgotado: false,
+  },
+  {
+    id: 'seed-pastel',
+    nome: 'Combo Pastel de Forno + Refri',
+    descricao: 'Sabores frango, carne ou queijo + copo de refrigerante',
+    preco: 8,
+    categoria: 'Combo R$ 8',
+    ativo: true,
+    esgotado: false,
+  },
+  {
+    id: 'seed-joelho',
+    nome: 'Combo Joelho / Hambúrguer + Refri',
+    descricao: 'Salgado assado + copo de refrigerante ou suco',
+    preco: 8,
+    categoria: 'Combo R$ 8',
+    ativo: true,
+    esgotado: false,
+  },
+  {
+    id: 'seed-quentinha',
+    nome: 'Quentinha / Jantinha Completa',
+    descricao: 'Arroz, feijão, farofa, macarronese e frango empanado',
+    preco: 12,
+    categoria: 'Refeição',
+    ativo: true,
+    esgotado: false,
+  },
+];
 
 export const FACE_A_FACE_EVENT = {
   titulo: 'FACE A FACE',
   subtitulo: 'Um Encontro de Coração Ardente!',
+  local: 'Sítio Peniel — Seropédica, RJ (ônibus saindo da porta da igreja sexta às 20h)',
   valorTexto: 'R$ 220,00',
+  valorCasalTexto: 'R$ 350,00 (Casal)',
   valorNumerico: 220,
   formularioUrl: 'https://forms.gle/rzhK782T7MVzgbCR7',
   whatsappSecretariaUrl:
@@ -55,12 +209,12 @@ export const FACE_A_FACE_EVENT = {
   pixCnpjLimpo: '30039267000234',
   pixCnpjFormatado: '30.039.267/0002-34',
   termos: [
-    'Valor da inscrição: R$ 220,00.',
+    'Valor individual: R$ 220,00 (inclui ônibus, hospedagem e 7 refeições completas).',
+    'Condição especial para casais: R$ 350,00 (fale com a liderança/secretaria).',
     'A inscrição será confirmada somente após o pagamento da 1ª parcela.',
     'Formas de pagamento: Dinheiro, Pix e Cartão (sujeito a juros da máquina).',
     'Em caso de desistência, não haverá devolução dos valores já pagos.',
   ],
-  // Paleta oficial do microsite Face a Face
   colors: {
     bg: '#1E0A02',
     cardBg: '#33170A',
@@ -72,17 +226,11 @@ export const FACE_A_FACE_EVENT = {
   },
 } as const;
 
-/**
- * Formata um campo TLV (Tag-Length-Value) do padrão EMV QR Code do PIX
- */
 function tlv(id: string, value: string): string {
   const len = String(value.length).padStart(2, '0');
   return `${id}${len}${value}`;
 }
 
-/**
- * Calcula checksum CRC16-CCITT (polinômio 0x1021, inicial 0xFFFF) exigido pelo BACEN
- */
 function crc16Ccitt(payload: string): string {
   let crc = 0xffff;
   for (let i = 0; i < payload.length; i++) {
@@ -98,15 +246,14 @@ function crc16Ccitt(payload: string): string {
   return crc.toString(16).toUpperCase().padStart(4, '0');
 }
 
-/**
- * Gera string PIX Copia-e-Cola válida para qualquer chave (Telefone ou CNPJ)
- */
 export function gerarPixCopiaECola(
   valorOpcional?: number,
   descricao = 'DIZIMO OFERTA',
-  chaveOverride?: string
+  chaveOverride?: string,
+  txidOverride = 'IBPMCR'
 ): string {
   const chave = chaveOverride || CHURCH_INFO.pix.chaveEmv;
+  const cleanTxid = txidOverride.replace(/[^A-Za-z0-9]/g, '').slice(0, 20) || 'IBPMCR';
   const merchantAccount = tlv(
     '26',
     tlv('00', 'br.gov.bcb.pix') +
@@ -126,22 +273,16 @@ export function gerarPixCopiaECola(
     tlv('58', 'BR') +
     tlv('59', CHURCH_INFO.pix.titular.slice(0, 25)) +
     tlv('60', CHURCH_INFO.pix.cidade.slice(0, 15)) +
-    tlv('62', tlv('05', 'IBPMCR')) +
+    tlv('62', tlv('05', cleanTxid)) +
     '6304';
 
   return payloadSemCrc + crc16Ccitt(payloadSemCrc);
 }
 
-/**
- * URL de QR Code gerado dinamicamente (funciona na Web, Android e iOS sem depender de lib nativa pesada)
- */
 export function getPixQrCodeUrl(payload: string): string {
   return `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${encodeURIComponent(payload)}`;
 }
 
-/**
- * Monta link do WhatsApp com mensagem pré-preenchida
- */
 export function buildWhatsAppUrl(phoneDigits: string, message: string): string {
   const clean = phoneDigits.replace(/\D/g, '');
   const full = clean.startsWith('55') ? clean : `55${clean}`;

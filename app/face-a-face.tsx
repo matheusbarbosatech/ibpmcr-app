@@ -77,20 +77,54 @@ export default function FaceAFaceScreen() {
             FACE <Text style={styles.heroTitleSmall}>A</Text> FACE
           </Text>
           <Text style={styles.heroSub}>{FACE_A_FACE_EVENT.subtitulo}</Text>
-          <Text style={styles.dateBadge}>Data e horário: a confirmar pela liderança</Text>
+          <Text style={styles.dateBadge}>{FACE_A_FACE_EVENT.local}</Text>
           <View style={styles.dividerGold} />
           <Text style={styles.heroLead}>
             Um tempo separado por Deus para renovação espiritual, cura interior e intimidade com o Espírito Santo na Igreja Batista Pentecostal Mundial em Carvalho Ramos.
           </Text>
 
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center' }}>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => Linking.openURL(FACE_A_FACE_EVENT.formularioUrl)}
+              style={styles.ctaGoldBtn}
+              accessibilityRole="button"
+            >
+              <Text style={styles.ctaGoldText}>Sou Encontrista ({FACE_A_FACE_EVENT.valorTexto})</Text>
+              <AppIcon name="arrow-forward" size={18} color={F.bg} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() =>
+                Linking.openURL(
+                  'https://wa.me/5521964314284?text=Ol%C3%A1!%20J%C3%A1%20fiz%20o%20Face%20a%20Face%20e%20quero%20servir%20como%20*Trabalhador*%20na%20pr%C3%B3xima%20edi%C3%A7%C3%A3o!'
+                )
+              }
+              style={styles.outlineGoldBtn}
+              accessibilityRole="button"
+            >
+              <Text style={styles.outlineGoldText}>Quero Servir (Trabalhador)</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* CARD APADRINHAMENTO SOLIDÁRIO (GAP REAL DE 15/03 E 23/08) */}
+        <View style={styles.balloonCard}>
+          <Text style={styles.balloonTitleGold}>Apadrinhe uma Vida no Face a Face</Text>
+          <Text style={styles.bodyLight}>
+            Muitos jovens e irmãos desejam viver o Encontro com Deus, mas não têm condições financeiras no momento. Você pode semear uma cota solidária (R$ 55, R$ 110 ou R$ 220) via PIX CNPJ abaixo e enviar o comprovante para a secretaria indicando "Apadrinhamento Face a Face".
+          </Text>
           <TouchableOpacity
             activeOpacity={0.85}
-            onPress={() => Linking.openURL(FACE_A_FACE_EVENT.formularioUrl)}
-            style={styles.ctaGoldBtn}
-            accessibilityRole="button"
+            onPress={async () => {
+              const pixApad = gerarPixCopiaECola(55, 'APADRINHAR FACEAFACE', FACE_A_FACE_EVENT.pixCnpjLimpo, 'APADFACE');
+              const ok = await copyText(pixApad);
+              if (ok) showToast('PIX Solidário (Cota R$ 55,00) copiado! Deus abençoe sua semente.', 'success');
+            }}
+            style={styles.outlineGoldBtn}
           >
-            <Text style={styles.ctaGoldText}>Faça sua Inscrição</Text>
-            <AppIcon name="arrow-forward" size={18} color={F.bg} />
+            <AppIcon name="heart-outline" size={16} color={F.gold} />
+            <Text style={styles.outlineGoldText}>Copiar PIX Solidário (Cota R$ 55,00)</Text>
           </TouchableOpacity>
         </View>
 
