@@ -59,6 +59,9 @@ export default function InstitutionalLandingPage() {
   if (Platform.OS !== 'web') {
     return <Redirect href="/inicio" />;
   }
+  // Na arquitetura Opção A (Astro Fachada em ibpm-carvalho-ramos.vercel.app + WebApp em app-ibpmcr.vercel.app),
+  // a raiz do WebApp abre direto em /inicio!
+  return <Redirect href="/inicio" />;
 
   function scrollToSection(key: string) {
     const y = sectionY.current[key];

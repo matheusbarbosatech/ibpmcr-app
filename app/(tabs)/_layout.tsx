@@ -57,7 +57,13 @@ function HeaderRightActions() {
 
       {Platform.OS === 'web' ? (
         <TouchableOpacity
-          onPress={() => router.push('/')}
+          onPress={() => {
+            if (typeof window !== 'undefined') {
+              window.location.href = 'https://ibpm-carvalho-ramos.vercel.app';
+            } else {
+              router.push('/');
+            }
+          }}
           style={styles.ghostPill}
           accessibilityRole="button"
         >
