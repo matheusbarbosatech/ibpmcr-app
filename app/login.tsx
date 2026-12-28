@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View, Text, TextInput, Image, TouchableOpacity, StyleSheet } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { ScreenContainer, Card, Button, useToast } from '../components/ui';
@@ -8,6 +8,7 @@ import { colors, spacing, radius, typography } from '../theme/tokens';
 
 export default function LoginScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ next?: string }>();
   const { signIn, signUp } = useAuth();
   const { showToast } = useToast();
 
@@ -42,7 +43,8 @@ export default function LoginScreen() {
         showToast('E-mail ou senha incorretos. Verifique seus dados.', 'error');
       } else {
         showToast('Bem-vindo(a) de volta à IBPMCR!', 'success');
-        router.replace('/perfil');
+        const destino = params.next === '/admin' ? '/admin' : '/perfil';
+        router.replace(destino as any);
       }
     } else {
       const { error } = await signUp({

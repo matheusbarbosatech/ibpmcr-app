@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { AdminScope, isSuperAdminAccount, resolveAdminScope } from './adminPermissions';
 
 export interface PerfilMembro {
   id: string;
@@ -18,8 +19,10 @@ interface AuthContextValue {
   user: User | null;
   perfil: PerfilMembro | null;
   loading: boolean;
+  isSuperAdmin: boolean;
   isAdmin: boolean;
   isLeaderOrAdmin: boolean;
+  adminScope: AdminScope;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (params: {
     email: string;
@@ -36,8 +39,10 @@ const AuthContext = createContext<AuthContextValue>({
   user: null,
   perfil: null,
   loading: true,
+  isSuperAdmin: false,
   isAdmin: false,
   isLeaderOrAdmin: false,
+  adminScope: 'membro',
   signIn: async () => ({ error: null }),
   signUp: async () => ({ error: null }),
   signOut: async () => {},
@@ -147,15 +152,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const user = session?.user ?? null;
+  const isSuperAdmin = useMemo(() => isSuperAdminAccount(perfil, user?.email), [perfil, user?.email]);
+  const adminScope = useMemo(() => resolveAdminScope(perfil, user?.email), [perfil, user?.email]);
+
   return (
     <AuthContext.Provider
       value={{
         session,
-        user: session?.user ?? null,
+        user,
         perfil,
         loading,
+        isSuperAdmin,
         isAdmin: perfil?.role === 'admin',
-        isLeaderOrAdmin: perfil?.role === 'admin' || perfil?.role === 'lider',
+        isLeaderOrAdmin: perfil?.role === 'admin' || perfil?.role === 'lider' || isSuperAdmin,
+        adminScope,
         signIn,
         signUp,
         signOut,

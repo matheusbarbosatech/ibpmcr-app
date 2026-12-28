@@ -1,10 +1,18 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Linking, Platform, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { buildWhatsAppUrl } from '../lib/churchConfig';
+import {
+  AdminScope,
+  AdminTab,
+  MINISTRY_PRESETS,
+  SCOPE_PROFILES,
+  SIMULATOR_SCOPES,
+  resolveAdminScope,
+} from '../lib/adminPermissions';
 import {
   AppIcon,
   ScreenContainer,
@@ -16,28 +24,58 @@ import {
 } from '../components/ui';
 import { colors, spacing, radius, typography, layout } from '../theme/tokens';
 
-type AdminTab = 'avisos' | 'cantina' | 'loja' | 'devocional' | 'oracao' | 'pessoas' | 'celulas' | 'escalas';
+const VISITANTE_ETAPAS = ['novo', 'contato_feito', 'em_rca', 'integrado'] as const;
+const VISITANTE_LABEL: Record<string, string> = {
+  novo: 'Novo (48h)',
+  contato_feito: 'Contato Feito',
+  em_rca: 'Convidado RCA',
+  integrado: 'Integrado',
+};
+
+const GABINETE_ETAPAS = ['pendente', 'agendado', 'atendido'] as const;
+const ORACAO_ETAPAS = ['novo', 'em_intercessao', 'respondido'] as const;
 
 export default function AdminScreen() {
   const router = useRouter();
-  const { user, perfil, isAdmin, isLeaderOrAdmin, loading: authLoading } = useAuth();
+  const {
+    user,
+    perfil,
+    isAdmin,
+    isSuperAdmin,
+    isLeaderOrAdmin,
+    adminScope,
+    loading: authLoading,
+  } = useAuth();
   const { showToast } = useToast();
 
-  const [tab, setTab] = useState<AdminTab>('avisos');
+  // Simulador exclusivo do SuperAdmin (Matheus)
+  const [simulatedScope, setSimulatedScope] = useState<AdminScope | null>(null);
+  const effectiveScope: AdminScope = isSuperAdmin && simulatedScope ? simulatedScope : adminScope;
+  const scopeProfile = SCOPE_PROFILES[effectiveScope];
+  const isSimulating = isSuperAdmin && simulatedScope !== null && simulatedScope !== 'superadmin';
 
+  const [tab, setTab] = useState<AdminTab>('overview');
+
+  // Dados em tempo real do Supabase
   const [avisos, setAvisos] = useState<any[]>([]);
   const [eventos, setEventos] = useState<any[]>([]);
   const [oracoes, setOracoes] = useState<any[]>([]);
   const [gabinetes, setGabinetes] = useState<any[]>([]);
   const [visitantes, setVisitantes] = useState<any[]>([]);
   const [inscEventos, setInscEventos] = useState<any[]>([]);
-  const [aniversariantes, setAniversariantes] = useState<any[]>([]);
+  const [perfisLista, setPerfisLista] = useState<any[]>([]);
   const [celulas, setCelulas] = useState<any[]>([]);
   const [escalas, setEscalas] = useState<any[]>([]);
   const [cantinaItens, setCantinaItens] = useState<any[]>([]);
   const [cantinaPedidos, setCantinaPedidos] = useState<any[]>([]);
   const [lojaItens, setLojaItens] = useState<any[]>([]);
   const [lojaPedidos, setLojaPedidos] = useState<any[]>([]);
+  const [checkinsKids, setCheckinsKids] = useState<any[]>([]);
+
+  // Filtros rápidos
+  const [filtroOracao, setFiltroOracao] = useState<'todos' | 'sigilo' | 'mural'>('todos');
+  const [filtroEquipe, setFiltroEquipe] = useState('');
+  const [filtroEscalaMin, setFiltroEscalaMin] = useState('Todos');
 
   // Configurações editáveis (Culto Ao Vivo, Devocional, Cantina & Alerta Urgente)
   const [cfgAoVivo, setCfgAoVivo] = useState(false);
@@ -78,36 +116,64 @@ export default function AdminScreen() {
 
   const [escCulto, setEscCulto] = useState('Domingo de Celebração');
   const [escData, setEscData] = useState('Domingo • 18:00');
-  const [escMin, setEscMin] = useState('Louvor');
+  const [escMin, setEscMin] = useState('Louvor & Mídia');
   const [escVol, setEscVol] = useState('');
+
+  // Check-in rápido na Recepção da Salinha Kids
+  const [kidNome, setKidNome] = useState('');
+  const [kidTurma, setKidTurma] = useState('Maternal (3 a 5 anos)');
+  const [kidResp, setKidResp] = useState('');
+  const [kidZap, setKidZap] = useState('');
+  const [kidAlergia, setKidAlergia] = useState('');
+
+  // Garante que ao trocar de perfil simulado a aba ativa sempre seja permitida
+  useEffect(() => {
+    if (scopeProfile.allowedTabs.length > 0 && !scopeProfile.allowedTabs.includes(tab)) {
+      setTab(scopeProfile.allowedTabs[0]);
+    }
+    setEscMin(scopeProfile.defaultMinisterioEscala);
+  }, [effectiveScope, scopeProfile, tab]);
+
+  const realProfile = SCOPE_PROFILES[adminScope];
 
   const carregarTudo = useCallback(async () => {
     if (!isLeaderOrAdmin) return;
-    const [a, e, o, gab, v, ie, perfisRes, c, esc, cfg, cItens, cPeds, lItens, lPeds] = await Promise.all([
+    const canReadSensitive = isAdmin || isSuperAdmin;
+    const canReadVisitors = realProfile.canManageVisitors || canReadSensitive;
+    const canReadBirthdaysOrTeam = realProfile.canManageBirthdays || realProfile.canManageTeam || canReadSensitive;
+    const canReadKids = realProfile.canManageKids || canReadSensitive;
+
+    const [a, e, o, gab, v, ie, perfisRes, c, esc, cfg, cItens, cPeds, lItens, lPeds, kidsRes] = await Promise.all([
       supabase.from('avisos').select('*').order('criado_em', { ascending: false }),
       supabase.from('eventos').select('*').order('criado_em', { ascending: false }),
-      isAdmin
+      canReadSensitive
         ? supabase.from('pedidos_oracao').select('*').order('criado_em', { ascending: false })
         : Promise.resolve({ data: [] }),
-      isAdmin
+      canReadSensitive
         ? supabase.from('gabinete_pedidos').select('*').order('criado_em', { ascending: false })
         : Promise.resolve({ data: [] }),
-      isAdmin
+      canReadVisitors
         ? supabase.from('visitantes').select('*').order('criado_em', { ascending: false })
         : Promise.resolve({ data: [] }),
-      isAdmin
+      canReadVisitors
         ? supabase.from('inscricoes_eventos').select('*').order('criado_em', { ascending: false })
         : Promise.resolve({ data: [] }),
-      isAdmin
-        ? supabase.from('perfis').select('id, nome_completo, telefone, data_nascimento, data_casamento')
+      canReadBirthdaysOrTeam
+        ? supabase
+            .from('perfis')
+            .select('id, nome_completo, telefone, role, ministerio, membro_desde, data_nascimento, data_casamento')
+            .order('nome_completo', { ascending: true })
         : Promise.resolve({ data: [] }),
       supabase.from('celulas').select('*').order('criado_em', { ascending: false }),
       supabase.from('escalas').select('*').order('criado_em', { ascending: false }),
       supabase.from('configuracoes_igreja').select('*').eq('id', 1).maybeSingle(),
       supabase.from('cantina_itens').select('*').order('ordem', { ascending: true }),
-      supabase.from('cantina_pedidos').select('*').order('criado_em', { ascending: false }).limit(40),
+      supabase.from('cantina_pedidos').select('*').order('criado_em', { ascending: false }).limit(50),
       supabase.from('loja_itens').select('*').order('ordem', { ascending: true }),
-      supabase.from('loja_pedidos').select('*').order('criado_em', { ascending: false }).limit(40),
+      supabase.from('loja_pedidos').select('*').order('criado_em', { ascending: false }).limit(50),
+      canReadKids
+        ? supabase.from('checkin_kids').select('*').order('criado_em', { ascending: false }).limit(40)
+        : Promise.resolve({ data: [] }),
     ]);
 
     if (a.data) setAvisos(a.data);
@@ -116,17 +182,15 @@ export default function AdminScreen() {
     if (gab.data) setGabinetes(gab.data);
     if (v.data) setVisitantes(v.data);
     if (ie.data) setInscEventos(ie.data);
-    if (perfisRes.data) {
-      setAniversariantes(
-        perfisRes.data.filter((p: any) => p.data_nascimento || p.data_casamento)
-      );
-    }
+    if (perfisRes.data) setPerfisLista(perfisRes.data);
     if (c.data) setCelulas(c.data);
     if (esc.data) setEscalas(esc.data);
     if (cItens.data) setCantinaItens(cItens.data);
     if (cPeds.data) setCantinaPedidos(cPeds.data);
     if (lItens.data) setLojaItens(lItens.data);
     if (lPeds.data) setLojaPedidos(lPeds.data);
+    if (kidsRes.data) setCheckinsKids(kidsRes.data);
+
     if (cfg.data) {
       setCfgAoVivo(!!cfg.data.culto_ao_vivo);
       setCfgCantinaAberta(cfg.data.cantina_aberta !== false);
@@ -138,11 +202,69 @@ export default function AdminScreen() {
       setCfgVersiculoRef(cfg.data.versiculo_dia_ref || '');
       setCfgReflexao(cfg.data.devocional_reflexao || '');
     }
-  }, [isAdmin, isLeaderOrAdmin]);
+  }, [isAdmin, isSuperAdmin, isLeaderOrAdmin, realProfile]);
 
   useEffect(() => {
     carregarTudo();
   }, [carregarTudo]);
+
+  const aniversariantes = useMemo(
+    () => perfisLista.filter((p: any) => p.data_nascimento || p.data_casamento),
+    [perfisLista]
+  );
+
+  const totalCaixaCantina = useMemo(
+    () =>
+      cantinaPedidos
+        .filter((p) => p.status !== 'cancelado')
+        .reduce((acc, p) => acc + Number(p.total || 0), 0),
+    [cantinaPedidos]
+  );
+
+  const totalCaixaLoja = useMemo(
+    () =>
+      lojaPedidos
+        .filter((p) => p.status !== 'cancelado')
+        .reduce((acc, p) => acc + Number(p.total || 0), 0),
+    [lojaPedidos]
+  );
+
+  const visitantesNovos = useMemo(
+    () => visitantes.filter((v) => (v.status_acolhimento || 'novo') === 'novo').length,
+    [visitantes]
+  );
+
+  const oracoesSigilosas = useMemo(() => oracoes.filter((o) => o.privado), [oracoes]);
+  const kidsPresentes = useMemo(() => checkinsKids.filter((k) => k.status === 'presente'), [checkinsKids]);
+  const kidsComAlergia = useMemo(
+    () =>
+      kidsPresentes.filter(
+        (k) => k.alergias && !String(k.alergias).toLowerCase().includes('nenhuma')
+      ).length,
+    [kidsPresentes]
+  );
+
+  const oracoesFiltradas = useMemo(() => {
+    if (filtroOracao === 'sigilo') return oracoes.filter((o) => o.privado);
+    if (filtroOracao === 'mural') return oracoes.filter((o) => !o.privado);
+    return oracoes;
+  }, [oracoes, filtroOracao]);
+
+  const equipeFiltrada = useMemo(() => {
+    const q = filtroEquipe.trim().toLowerCase();
+    if (!q) return perfisLista;
+    return perfisLista.filter(
+      (p) =>
+        (p.nome_completo || '').toLowerCase().includes(q) ||
+        (p.ministerio || '').toLowerCase().includes(q) ||
+        (p.role || '').toLowerCase().includes(q)
+    );
+  }, [perfisLista, filtroEquipe]);
+
+  const escalasFiltradas = useMemo(() => {
+    if (filtroEscalaMin === 'Todos') return escalas;
+    return escalas.filter((e) => (e.ministerio || '').toLowerCase().includes(filtroEscalaMin.toLowerCase()));
+  }, [escalas, filtroEscalaMin]);
 
   if (authLoading) {
     return (
@@ -159,27 +281,83 @@ export default function AdminScreen() {
       <ScreenContainer maxWidth={520}>
         <EmptyState
           icon="lock-closed-outline"
-          title="Acesso Restrito — Pastor & Secretaria"
-          description="Faça login com sua conta de administrador da IBPM Carvalho Ramos para gerenciar avisos, cantina, eventos e pedidos de oração sigilosos."
+          title="Acesso Restrito — Central de Gestão IBPMCR"
+          description="Faça login com sua conta de Pastor, Secretaria ou Líder de Ministério para acessar os módulos autorizados da sua equipe."
           actionLabel="Fazer Login"
-          onAction={() => router.replace('/login')}
+          onAction={() => router.replace('/login?next=/admin' as any)}
         />
       </ScreenContainer>
     );
   }
 
-  if (!isLeaderOrAdmin) {
+  // Barra exclusiva do SuperAdmin (renderizada inclusive quando está simulando Membro bloqueado!)
+  const renderSuperAdminSimulator = () => {
+    if (!isSuperAdmin) return null;
     return (
-      <ScreenContainer maxWidth={560}>
+      <View style={styles.simBar}>
+        <View style={styles.simHeaderRow}>
+          <View style={styles.rowInline}>
+            <Badge label="👑 MODO SUPERADMIN" tone="gold" />
+            <Text style={styles.simTitle}>Simular Visão de Cargo / Ministério:</Text>
+          </View>
+          {isSimulating ? (
+            <TouchableOpacity onPress={() => setSimulatedScope(null)} style={styles.simResetBtn}>
+              <Text style={styles.simResetText}>Voltar ao Acesso Total</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+        <View style={styles.simChipsWrap}>
+          {SIMULATOR_SCOPES.map((sc) => {
+            const sp = SCOPE_PROFILES[sc];
+            const active = effectiveScope === sc;
+            return (
+              <TouchableOpacity
+                key={sc}
+                onPress={() => {
+                  setSimulatedScope(sc === 'superadmin' ? null : sc);
+                  showToast(`Visualizando painel como: ${sp.label}`, 'info');
+                }}
+                style={[styles.simChip, active && styles.simChipActive]}
+              >
+                <Text style={[styles.simChipText, active && styles.simChipTextActive]}>
+                  {sp.emoji} {sp.shortLabel}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
+
+  if (!isLeaderOrAdmin || effectiveScope === 'membro') {
+    return (
+      <ScreenContainer maxWidth={isSuperAdmin ? layout.maxWidthAdmin : 560}>
+        {renderSuperAdminSimulator()}
         <EmptyState
           icon="shield-checkmark-outline"
           title="Acesso exclusivo para Pastores e Líderes"
-          description={`Você entrou como ${perfil?.nome_completo || user.email} (${perfil?.role || 'membro'}). Apenas contas com perfil de Pastor/Admin ou Líder podem editar conteúdos da igreja.`}
-          actionLabel="Voltar para o App"
-          onAction={() => router.replace('/inicio')}
+          description={
+            isSimulating
+              ? 'Simulação ativa: Membro Comum da Congregação. Contas comuns são bloqueadas aqui e nunca visualizam dados administrativos, financeiros ou orações sigilosas.'
+              : `Você entrou como ${perfil?.nome_completo || user.email} (${perfil?.role || 'membro'}). Apenas contas autorizadas pelo Pastorado podem gerenciar módulos da igreja.`
+          }
+          actionLabel={isSimulating ? 'Voltar para Visão SuperAdmin' : 'Voltar para o App'}
+          onAction={() => (isSimulating ? setSimulatedScope(null) : router.replace('/inicio'))}
         />
       </ScreenContainer>
     );
+  }
+
+  async function copiarTexto(txt: string, msgOk: string) {
+    try {
+      await Clipboard.setStringAsync(txt);
+    } catch {
+      if (Platform.OS === 'web' && navigator?.clipboard) {
+        await navigator.clipboard.writeText(txt).catch(() => {});
+      }
+    }
+    showToast(msgOk, 'success');
   }
 
   async function copiarListaInscritos() {
@@ -190,14 +368,145 @@ export default function AdminScreen() {
     const txt =
       `📋 *Lista de Inscritos — IBPM Carvalho Ramos (${inscEventos.length})*\n\n` +
       inscEventos.map((ie, idx) => `${idx + 1}. ${ie.nome_membro} — ${ie.telefone || 'sem tel'}`).join('\n');
-    try {
-      await Clipboard.setStringAsync(txt);
-    } catch {
-      if (Platform.OS === 'web' && navigator?.clipboard) {
-        await navigator.clipboard.writeText(txt).catch(() => {});
-      }
+    await copiarTexto(txt, 'Lista formatada copiada! Cole no WhatsApp da Federação/Sede.');
+  }
+
+  async function copiarListaAniversariantes() {
+    if (aniversariantes.length === 0) {
+      showToast('Nenhum aniversariante cadastrado ainda.', 'info');
+      return;
     }
-    showToast('Lista formatada copiada! Cole no WhatsApp da Federação/Sede.', 'success');
+    const txt =
+      `🎂 *Aniversariantes IBPMCR (Oração no Altar)*\n\n` +
+      aniversariantes
+        .map(
+          (p) =>
+            `• ${p.nome_completo}${p.data_nascimento ? ` — Nasc: ${p.data_nascimento}` : ''}${
+              p.data_casamento ? ` | Casamento: ${p.data_casamento}` : ''
+            }`
+        )
+        .join('\n');
+    await copiarTexto(txt, 'Lista de aniversariantes copiada para levar ao púlpito!');
+  }
+
+  async function alternarCultoAoVivoRapido() {
+    const proximo = !cfgAoVivo;
+    setCfgAoVivo(proximo);
+    const { error } = await supabase.from('configuracoes_igreja').upsert({
+      id: 1,
+      culto_ao_vivo: proximo,
+      atualizado_em: new Date().toISOString(),
+    });
+    if (error) showToast(error.message, 'error');
+    else showToast(proximo ? '🔴 Selo AO VIVO ativado no site e no app!' : 'Selo AO VIVO encerrado.', 'success');
+  }
+
+  async function alternarCantinaRapido() {
+    const proximo = !cfgCantinaAberta;
+    setCfgCantinaAberta(proximo);
+    const { error } = await supabase.from('configuracoes_igreja').upsert({
+      id: 1,
+      cantina_aberta: proximo,
+      cantina_departamento: cfgCantinaDepto.trim() || 'Departamento Infantil',
+      atualizado_em: new Date().toISOString(),
+    });
+    if (error) showToast(error.message, 'error');
+    else showToast(proximo ? '🍽️ Cantina aberta na tela inicial!' : 'Cantina pausada/fechada.', 'info');
+  }
+
+  async function avancarEtapaVisitante(v: any) {
+    const atual = v.status_acolhimento || 'novo';
+    const idx = VISITANTE_ETAPAS.indexOf(atual as any);
+    const proximo = VISITANTE_ETAPAS[(idx + 1) % VISITANTE_ETAPAS.length];
+    const { error } = await supabase
+      .from('visitantes')
+      .update({ status_acolhimento: proximo, acompanhado: proximo !== 'novo' })
+      .eq('id', v.id);
+    if (error) showToast(error.message, 'error');
+    else {
+      showToast(`${v.nome} movido para: ${VISITANTE_LABEL[proximo]}`, 'success');
+      carregarTudo();
+    }
+  }
+
+  async function avancarEtapaGabinete(g: any) {
+    const atual = g.status || 'pendente';
+    const idx = GABINETE_ETAPAS.indexOf(atual as any);
+    const proximo = GABINETE_ETAPAS[(idx + 1) % GABINETE_ETAPAS.length];
+    const { error } = await supabase.from('gabinete_pedidos').update({ status: proximo }).eq('id', g.id);
+    if (error) showToast(error.message, 'error');
+    else {
+      showToast(`Gabinete de ${g.nome}: ${proximo.toUpperCase()}`, 'success');
+      carregarTudo();
+    }
+  }
+
+  async function avancarEtapaOracao(o: any) {
+    const atual = o.status_pastoral || 'novo';
+    const idx = ORACAO_ETAPAS.indexOf(atual as any);
+    const proximo = ORACAO_ETAPAS[(idx + 1) % ORACAO_ETAPAS.length];
+    const { error } = await supabase
+      .from('pedidos_oracao')
+      .update({ status_pastoral: proximo })
+      .eq('id', o.id);
+    if (error) showToast(error.message, 'error');
+    else {
+      showToast(`Pedido atualizado: ${proximo.replace('_', ' ')}`, 'success');
+      carregarTudo();
+    }
+  }
+
+  async function atualizarCargoMembro(
+    membroId: string,
+    nome: string,
+    role: 'admin' | 'lider' | 'membro',
+    ministerio: string
+  ) {
+    const { error } = await supabase
+      .from('perfis')
+      .update({ role, ministerio })
+      .eq('id', membroId);
+    if (error) showToast(`Erro ao alterar permissão: ${error.message}`, 'error');
+    else {
+      showToast(`Permissão de ${nome} atualizada para ${ministerio}!`, 'success');
+      carregarTudo();
+    }
+  }
+
+  async function registrarCheckinKidsRecepcao() {
+    if (!kidNome.trim() || !kidResp.trim()) {
+      showToast('Preencha o nome da criança e do responsável.', 'error');
+      return;
+    }
+    const codigo = `CR-${Math.floor(1000 + Math.random() * 9000)}`;
+    const { error } = await supabase.from('checkin_kids').insert({
+      codigo_seguranca: codigo,
+      nome_crianca: kidNome.trim(),
+      turma: kidTurma.trim() || 'Salinha Kids',
+      responsavel_nome: kidResp.trim(),
+      responsavel_whatsapp: kidZap.trim() || 'Não informado',
+      alergias: kidAlergia.trim() || 'Nenhuma alergia',
+      status: 'presente',
+    });
+    if (error) showToast(error.message, 'error');
+    else {
+      setKidNome('');
+      setKidResp('');
+      setKidZap('');
+      setKidAlergia('');
+      showToast(`Check-in confirmado! Código de segurança: ${codigo}`, 'success');
+      carregarTudo();
+    }
+  }
+
+  async function darBaixaKid(id: string, atual: string) {
+    const proximo = atual === 'presente' ? 'retirado' : 'presente';
+    const { error } = await supabase.from('checkin_kids').update({ status: proximo }).eq('id', id);
+    if (error) showToast(error.message, 'error');
+    else {
+      showToast(proximo === 'retirado' ? 'Retirada segura confirmada!' : 'Criança reativada na sala.', 'success');
+      carregarTudo();
+    }
   }
 
   async function criarAviso() {
@@ -385,46 +694,57 @@ export default function AdminScreen() {
     else showToast('Culto Ao Vivo, Alerta & Devocional atualizados no app!', 'success');
   }
 
-  const totalCaixaCantina = cantinaPedidos
-    .filter((p) => p.status !== 'cancelado')
-    .reduce((acc, p) => acc + Number(p.total || 0), 0);
+  const allTabDefs: Record<AdminTab, { label: string }> = {
+    overview: { label: '📊 Visão Geral' },
+    culto: { label: cfgAoVivo ? '🔴 Culto & Live' : '📺 Culto & Alerta' },
+    oracao: { label: `🔒 Orações & Gabinete (${oracoes.length + gabinetes.length})` },
+    pessoas: { label: `🤝 Acolher & Pessoas (${visitantes.length + aniversariantes.length})` },
+    avisos: { label: `📢 Avisos & Agenda (${avisos.length + eventos.length})` },
+    cantina: { label: `🍽️ Cantina (${cantinaPedidos.length})` },
+    loja: { label: `🛍️ Lojinha & Bazar (${lojaPedidos.length})` },
+    kids: { label: `🧸 Salinha Kids (${kidsPresentes.length})` },
+    celulas: { label: `❤️ RCAs (${celulas.length})` },
+    escalas: { label: `📋 Escalas (${escalas.length})` },
+    equipe: { label: `🛡️ Equipe & Permissões (${perfisLista.length})` },
+  };
 
-  const totalCaixaLoja = lojaPedidos
-    .filter((p) => p.status !== 'cancelado')
-    .reduce((acc, p) => acc + Number(p.total || 0), 0);
-
-  const tabs: Array<{ key: AdminTab; label: string }> = isAdmin
-    ? [
-        { key: 'avisos', label: `Avisos & Agenda (${avisos.length + eventos.length})` },
-        { key: 'cantina', label: `Cantina (${cantinaPedidos.length})` },
-        { key: 'loja', label: `Lojinha & Bazar (${lojaPedidos.length})` },
-        { key: 'devocional', label: 'Culto & Alerta' },
-        { key: 'oracao', label: `Orações & Gabinete (${oracoes.length + gabinetes.length})` },
-        { key: 'pessoas', label: `Aniversários & Pessoas (${aniversariantes.length + visitantes.length})` },
-        { key: 'celulas', label: `RCAs (${celulas.length})` },
-        { key: 'escalas', label: `Escalas (${escalas.length})` },
-      ]
-    : [
-        { key: 'avisos', label: `Avisos & Agenda (${avisos.length + eventos.length})` },
-        { key: 'cantina', label: `Cantina (${cantinaPedidos.length})` },
-        { key: 'loja', label: `Lojinha & Bazar (${lojaPedidos.length})` },
-        { key: 'celulas', label: `RCAs (${celulas.length})` },
-        { key: 'escalas', label: `Escalas (${escalas.length})` },
-      ];
+  const tabs = scopeProfile.allowedTabs.map((key) => ({
+    key,
+    label: allTabDefs[key].label,
+  }));
 
   return (
     <ScreenContainer maxWidth={layout.maxWidthAdmin}>
+      {/* BARRA EXCLUSIVA SUPERADMIN: SIMULADOR DE VISÃO POR CARGO/MINISTÉRIO */}
+      {renderSuperAdminSimulator()}
+
+      {/* HERO DE COMANDO PERSONALIZADO POR CARGO */}
       <View style={styles.adminHero}>
-        <View style={{ flex: 1 }}>
-          <Badge label="Painel Administrativo IBPMCR v2.0" tone="gold" />
-          <Text style={styles.heroTitle}>Gestão Pastoral &amp; Secretaria</Text>
+        <View style={{ flex: 1, gap: 4 }}>
+          <View style={styles.rowInline}>
+            <Badge label={`${scopeProfile.emoji} ${scopeProfile.label}`} tone={scopeProfile.badgeTone} />
+            {isSimulating ? <Badge label="SIMULAÇÃO ATIVA" tone="red" /> : null}
+          </View>
+          <Text style={styles.heroTitle}>Central de Gestão IBPMCR</Text>
           <Text style={styles.heroSub}>
-            Logado como {perfil?.nome_completo} • Alterações aqui refletem em tempo real no site e no app.
+            {isSimulating
+              ? `Simulando como ${scopeProfile.label} (sua conta real: ${perfil?.nome_completo})`
+              : `Logado como ${perfil?.nome_completo} • ${scopeProfile.roleSummary}`}
           </Text>
         </View>
-        <Button label="Atualizar Tudo" icon="refresh" variant="white" onPress={carregarTudo} />
+        <View style={styles.rowInline}>
+          <Button label="Atualizar" icon="refresh" variant="white" onPress={carregarTudo} />
+          <Button
+            label="Ir ao App"
+            icon="home-outline"
+            variant="outline"
+            onPress={() => router.push('/inicio')}
+            style={{ backgroundColor: 'rgba(255,255,255,0.12)', borderColor: 'rgba(255,255,255,0.28)' }}
+          />
+        </View>
       </View>
 
+      {/* NAVEGAÇÃO POR ABAS FILTRADAS PELO MINISTÉRIO */}
       <View style={styles.tabsWrap}>
         {tabs.map((t) => {
           const active = tab === t.key;
@@ -440,8 +760,319 @@ export default function AdminScreen() {
         })}
       </View>
 
-      {/* ABA CANTINA (NOVA v2.0) */}
-      {tab === 'cantina' ? (
+      {/* =====================================================================
+          ABA 1 — VISÃO GERAL (COCKPIT DE COMANDO PERSONALIZADO POR CARGO)
+         ===================================================================== */}
+      {tab === 'overview' ? (
+        <View style={{ gap: spacing.lg }}>
+          {/* KPIs ADAPTADOS AO MINISTÉRIO */}
+          <View style={styles.kpiGrid}>
+            {scopeProfile.canManageVisitors ? (
+              <TouchableOpacity style={styles.kpiCard} onPress={() => setTab('pessoas')}>
+                <Text style={styles.kpiOverline}>ACOLHIMENTO 48H</Text>
+                <Text style={[styles.kpiValue, visitantesNovos > 0 && { color: colors.heartRed }]}>
+                  {visitantesNovos}
+                </Text>
+                <Text style={styles.sub}>
+                  {visitantesNovos === 1 ? 'visitante aguardando contato' : 'visitantes aguardando contato'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+
+            {scopeProfile.canViewConfidentialPrayer ? (
+              <TouchableOpacity style={styles.kpiCard} onPress={() => setTab('oracao')}>
+                <Text style={styles.kpiOverline}>SIGILO PASTORAL</Text>
+                <Text style={[styles.kpiValue, { color: colors.heartRed }]}>
+                  {oracoesSigilosas.length + gabinetes.filter((g) => g.status !== 'atendido').length}
+                </Text>
+                <Text style={styles.sub}>
+                  {oracoesSigilosas.length} orações sigilosas • {gabinetes.length} gabinetes
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+
+            {scopeProfile.canManageKids ? (
+              <TouchableOpacity style={styles.kpiCard} onPress={() => setTab('kids')}>
+                <Text style={styles.kpiOverline}>SALINHA KIDS AGORA</Text>
+                <Text style={styles.kpiValue}>{kidsPresentes.length}</Text>
+                <Text style={[styles.sub, kidsComAlergia > 0 && { color: colors.heartRed, fontWeight: '700' }]}>
+                  {kidsComAlergia > 0 ? `⚠️ ${kidsComAlergia} alerta(s) de alergia` : 'Check-in seguro ativo'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+
+            {scopeProfile.canToggleCantina || scopeProfile.canManageStore ? (
+              <TouchableOpacity
+                style={styles.kpiCard}
+                onPress={() => setTab(scopeProfile.canToggleCantina ? 'cantina' : 'loja')}
+              >
+                <Text style={styles.kpiOverline}>CAIXA CANTINA + LOJINHA</Text>
+                <Text style={[styles.kpiValue, { color: '#15803D' }]}>
+                  R$ {(totalCaixaCantina + totalCaixaLoja).toFixed(2)}
+                </Text>
+                <Text style={styles.sub}>
+                  {cantinaPedidos.length} cantina • {lojaPedidos.length} lojinha/bazar
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+
+            {scopeProfile.canManageBirthdays ? (
+              <TouchableOpacity style={styles.kpiCard} onPress={() => setTab('pessoas')}>
+                <Text style={styles.kpiOverline}>ANIVERSÁRIOS NO ALTAR</Text>
+                <Text style={styles.kpiValue}>{aniversariantes.length}</Text>
+                <Text style={styles.sub}>membros com datas cadastradas</Text>
+              </TouchableOpacity>
+            ) : null}
+
+            {scopeProfile.canToggleLive ? (
+              <TouchableOpacity style={styles.kpiCard} onPress={() => setTab('culto')}>
+                <Text style={styles.kpiOverline}>TRANSMISSÃO AO VIVO</Text>
+                <Text style={[styles.kpiValue, { color: cfgAoVivo ? colors.heartRed : colors.navy }]}>
+                  {cfgAoVivo ? 'AO VIVO' : 'OFFLINE'}
+                </Text>
+                <Text style={styles.sub}>{cfgTituloCulto}</Text>
+              </TouchableOpacity>
+            ) : null}
+
+            {scopeProfile.allowedTabs.includes('celulas') ? (
+              <TouchableOpacity style={styles.kpiCard} onPress={() => setTab('celulas')}>
+                <Text style={styles.kpiOverline}>RCAs ATIVAS</Text>
+                <Text style={styles.kpiValue}>{celulas.length}</Text>
+                <Text style={styles.sub}>grupos nos bairros</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          <View style={styles.twoCol}>
+            {/* AÇÕES RÁPIDAS DE DOMINGO (30 SEGUNDOS) */}
+            <Card style={styles.colCard}>
+              <Badge label="Operação Rápida (1 Toque)" tone="gold" />
+              <Text style={styles.cardTitle}>Ações de Domingo do Seu Ministério</Text>
+              <Text style={styles.sub}>
+                Padrão de excelência (Planning Center / Life.Church): tarefas de culto em 1 toque sem abrir formulários complexos.
+              </Text>
+              <View style={styles.quickActionsCol}>
+                {scopeProfile.canToggleLive ? (
+                  <Button
+                    label={cfgAoVivo ? 'Encerrar Selo AO VIVO agora' : 'Ativar Selo AO VIVO (YouTube)'}
+                    icon={cfgAoVivo ? 'close' : 'videocam-outline'}
+                    variant={cfgAoVivo ? 'outline' : 'primary'}
+                    onPress={alternarCultoAoVivoRapido}
+                  />
+                ) : null}
+                {scopeProfile.canToggleCantina ? (
+                  <Button
+                    label={cfgCantinaAberta ? 'Fechar Cantina na Home' : 'Abrir Cantina na Home'}
+                    icon="restaurant-outline"
+                    variant={cfgCantinaAberta ? 'outline' : 'navy'}
+                    onPress={alternarCantinaRapido}
+                  />
+                ) : null}
+                {scopeProfile.canManageKids ? (
+                  <View style={styles.rowInline}>
+                    <Button
+                      label="Recepção QR Kids"
+                      icon="qr-code-outline"
+                      variant="navy"
+                      onPress={() => router.push('/checkin-kids')}
+                      style={{ flex: 1 }}
+                    />
+                    <Button
+                      label="Modo Professora"
+                      icon="school-outline"
+                      variant="outline"
+                      onPress={() => router.push('/jogos')}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                ) : null}
+                {scopeProfile.canToggleLive ? (
+                  <View style={styles.rowInline}>
+                    <Button
+                      label="Modo Culto"
+                      icon="flame"
+                      variant="outline"
+                      onPress={() => router.push('/modo-culto')}
+                      style={{ flex: 1 }}
+                    />
+                    <Button
+                      label="Letras do Louvor"
+                      icon="musical-notes-outline"
+                      variant="outline"
+                      onPress={() => router.push('/louvor')}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                ) : null}
+                {scopeProfile.canManageTeam ? (
+                  <Button
+                    label="Gerenciar Equipe & Permissões"
+                    icon="people-outline"
+                    variant="navy"
+                    onPress={() => setTab('equipe')}
+                  />
+                ) : null}
+                {scopeProfile.canManageStore ? (
+                  <Button
+                    label="Ver Vitrine da Lojinha & Bazar"
+                    icon="bag-handle-outline"
+                    variant="outline"
+                    onPress={() => router.push('/loja')}
+                  />
+                ) : null}
+              </View>
+            </Card>
+
+            {/* GOVERNANÇA, ESCOPO & LGPD */}
+            <Card style={styles.colCard}>
+              <Badge label="Governança & LGPD (Menor Privilégio)" tone={scopeProfile.badgeTone} />
+              <Text style={styles.cardTitle}>Escopo de Acesso — {scopeProfile.shortLabel}</Text>
+              <Text style={styles.sub}>{scopeProfile.lgpdNote}</Text>
+              <View style={styles.scopeChecklist}>
+                <Text style={styles.itemTitle}>Módulos liberados nesta conta:</Text>
+                <View style={styles.chipsList}>
+                  {tabs.map((t) => (
+                    <Badge key={t.key} label={t.label} tone="blue" />
+                  ))}
+                </View>
+                <View style={styles.shieldBox}>
+                  <AppIcon
+                    name={scopeProfile.canViewConfidentialPrayer ? 'shield-checkmark-outline' : 'lock-closed-outline'}
+                    size={18}
+                    color={scopeProfile.canViewConfidentialPrayer ? '#15803D' : colors.heartRed}
+                  />
+                  <Text style={[styles.sub, { flex: 1 }]}>
+                    {scopeProfile.canViewConfidentialPrayer
+                      ? 'Sigilo Pastoral (Refúgio Silencioso & Gabinete) e Gestão de Equipe estão LIBERADOS para este perfil.'
+                      : 'Sigilo Pastoral (Refúgio Silencioso & Gabinete) e Gestão de Equipe estão BLINDADOS no banco de dados (acesso restrito aos Pastores).'}
+                  </Text>
+                </View>
+              </View>
+            </Card>
+          </View>
+        </View>
+      ) : null}
+
+      {/* =====================================================================
+          ABA SALINHA KIDS (PADRÃO PLANNING CENTER CHECK-INS)
+         ===================================================================== */}
+      {tab === 'kids' && scopeProfile.canManageKids ? (
+        <View style={styles.twoCol}>
+          <Card style={styles.colCard}>
+            <Badge label="Recepção Salinha Kids" tone="gold" />
+            <Text style={styles.cardTitle}>Check-in Seguro na Porta da Salinha</Text>
+            <Text style={styles.sub}>
+              Gera código único (CR-XXXX) e destaca alergias em vermelho para todas as professoras.
+            </Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Nome e idade da criança (Ex: Laura • 4 anos)"
+              value={kidNome}
+              onChangeText={setKidNome}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Turma (Ex: Maternal 3-5 anos / Primários 6-10)"
+              value={kidTurma}
+              onChangeText={setKidTurma}
+            />
+            <View style={styles.rowInline}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                placeholder="Nome do Responsável"
+                value={kidResp}
+                onChangeText={setKidResp}
+              />
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                placeholder="WhatsApp (21...)"
+                value={kidZap}
+                onChangeText={setKidZap}
+              />
+            </View>
+            <TextInput
+              style={styles.input}
+              placeholder="Alergias ou cuidados (Ex: Intolerância à lactose / Nenhuma)"
+              value={kidAlergia}
+              onChangeText={setKidAlergia}
+            />
+            <Button
+              label="Registrar Entrada & Gerar Código"
+              icon="shield-checkmark-outline"
+              variant="primary"
+              onPress={registrarCheckinKidsRecepcao}
+            />
+            <View style={styles.rowInline}>
+              <Button
+                label="Abrir Tela QR Pais"
+                icon="qr-code-outline"
+                variant="outline"
+                onPress={() => router.push('/checkin-kids')}
+                style={{ flex: 1 }}
+              />
+              <Button
+                label="Modo Professora (Jogos)"
+                icon="game-controller-outline"
+                variant="navy"
+                onPress={() => router.push('/jogos')}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </Card>
+
+          <Card style={styles.colCard}>
+            <View style={styles.rowInline}>
+              <Text style={styles.cardTitle}>Crianças na Salinha ({kidsPresentes.length} presentes)</Text>
+              {kidsComAlergia > 0 ? <Badge label={`⚠️ ${kidsComAlergia} Alergia(s)`} tone="red" /> : null}
+            </View>
+            <View style={styles.listGap}>
+              {checkinsKids.length === 0 ? (
+                <Text style={styles.sub}>Nenhum check-in registrado neste culto ainda.</Text>
+              ) : (
+                checkinsKids.map((k) => {
+                  const temAlergia =
+                    k.alergias && !String(k.alergias).toLowerCase().includes('nenhuma');
+                  return (
+                    <View
+                      key={k.id}
+                      style={[
+                        styles.itemRow,
+                        temAlergia && k.status === 'presente' && { borderColor: colors.heartRed, backgroundColor: '#FFF5F5' },
+                      ]}
+                    >
+                      <View style={{ flex: 1, gap: 3 }}>
+                        <View style={styles.rowInline}>
+                          <Badge label={k.codigo_seguranca} tone={k.status === 'presente' ? 'gold' : 'green'} />
+                          <Text style={styles.itemTitle}>{k.nome_crianca}</Text>
+                        </View>
+                        <Text style={styles.sub}>
+                          {k.turma} • Resp.: {k.responsavel_nome} ({k.responsavel_whatsapp})
+                        </Text>
+                        {temAlergia ? (
+                          <Text style={[styles.sub, { color: colors.heartRed, fontWeight: '700' }]}>
+                            ⚠️ ALERGIA / CUIDADO: {k.alergias}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <Button
+                        label={k.status === 'presente' ? 'Dar Baixa' : 'Retirado'}
+                        variant={k.status === 'presente' ? 'navy' : 'outline'}
+                        onPress={() => darBaixaKid(k.id, k.status)}
+                        style={{ minHeight: 34, paddingVertical: 4, paddingHorizontal: 10 }}
+                      />
+                    </View>
+                  );
+                })
+              )}
+            </View>
+          </Card>
+        </View>
+      ) : null}
+
+      {/* =====================================================================
+          ABA CANTINA
+         ===================================================================== */}
+      {tab === 'cantina' && scopeProfile.canToggleCantina ? (
         <View style={styles.twoCol}>
           <Card style={styles.colCard}>
             <Text style={styles.cardTitle}>Controle da Cantina de Hoje</Text>
@@ -540,16 +1171,21 @@ export default function AdminScreen() {
         </View>
       ) : null}
 
-      {tab === 'loja' ? (
+      {/* =====================================================================
+          ABA LOJINHA, EBD & BAZAR SOLIDÁRIO
+         ===================================================================== */}
+      {tab === 'loja' && scopeProfile.canManageStore ? (
         <View style={styles.twoCol}>
           <Card style={styles.colCard}>
             <Text style={styles.cardTitle}>Cadastrar Item — Lojinha, EBD &amp; Bazar</Text>
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-              {([
-                { id: 'camisa', label: '👕 Camisa' },
-                { id: 'ebd', label: '📚 EBD / Livro' },
-                { id: 'bazar', label: '💛 Bazar Solidário' },
-              ] as const).map((c) => (
+              {(
+                [
+                  { id: 'camisa', label: '👕 Camisa' },
+                  { id: 'ebd', label: '📚 EBD / Livro' },
+                  { id: 'bazar', label: '💛 Bazar Solidário' },
+                ] as const
+              ).map((c) => (
                 <TouchableOpacity
                   key={c.id}
                   onPress={() => {
@@ -558,7 +1194,9 @@ export default function AdminScreen() {
                   }}
                   style={[styles.tabPill, lojaCat === c.id && styles.tabPillActive]}
                 >
-                  <Text style={[styles.tabPillText, lojaCat === c.id && styles.tabPillTextActive]}>{c.label}</Text>
+                  <Text style={[styles.tabPillText, lojaCat === c.id && styles.tabPillTextActive]}>
+                    {c.label}
+                  </Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -606,7 +1244,8 @@ export default function AdminScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.itemTitle}>{it.nome}</Text>
                     <Text style={styles.sub}>
-                      R$ {Number(it.preco).toFixed(2)} • {it.categoria.toUpperCase()} • {it.esgotado ? 'VENDIDO / ESGOTADO' : 'Disponível'}
+                      R$ {Number(it.preco).toFixed(2)} • {String(it.categoria || '').toUpperCase()} •{' '}
+                      {it.esgotado ? 'VENDIDO / ESGOTADO' : 'Disponível'}
                     </Text>
                   </View>
                   <Button
@@ -662,7 +1301,10 @@ export default function AdminScreen() {
         </View>
       ) : null}
 
-      {tab === 'avisos' ? (
+      {/* =====================================================================
+          ABA AVISOS & AGENDA
+         ===================================================================== */}
+      {tab === 'avisos' && scopeProfile.canManageAvisos ? (
         <View style={styles.twoCol}>
           <Card style={styles.colCard}>
             <Text style={styles.cardTitle}>Novo Aviso da Semana</Text>
@@ -696,8 +1338,18 @@ export default function AdminScreen() {
 
           <Card style={styles.colCard}>
             <Text style={styles.cardTitle}>Novo Evento na Agenda</Text>
-            <TextInput style={styles.input} placeholder="Título (Ex: Batismo no Centro de Comunhão)" value={evTitulo} onChangeText={setEvTitulo} />
-            <TextInput style={styles.input} placeholder="Data e hora (Ex: Domingo • 09:00)" value={evData} onChangeText={setEvData} />
+            <TextInput
+              style={styles.input}
+              placeholder="Título (Ex: Batismo no Centro de Comunhão)"
+              value={evTitulo}
+              onChangeText={setEvTitulo}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Data e hora (Ex: Domingo • 09:00)"
+              value={evData}
+              onChangeText={setEvData}
+            />
             <TextInput style={styles.input} placeholder="Descrição (opcional)" value={evDesc} onChangeText={setEvDesc} />
             <Button label="Adicionar Evento" icon="add-circle-outline" variant="navy" onPress={criarEvento} />
             <View style={styles.listGap}>
@@ -717,12 +1369,16 @@ export default function AdminScreen() {
         </View>
       ) : null}
 
-      {tab === 'devocional' ? (
+      {/* =====================================================================
+          ABA CULTO AO VIVO, ALERTA URGENTE & DEVOCIONAL
+         ===================================================================== */}
+      {tab === 'culto' && scopeProfile.canToggleLive ? (
         <Card>
+          <Badge label="Operação Culto & Transmissão" tone="red" />
           <Text style={styles.cardTitle}>Culto Ao Vivo, Alerta Urgente &amp; Devocional</Text>
           <TouchableOpacity onPress={() => setCfgAoVivo(!cfgAoVivo)} style={styles.checkRow}>
             <AppIcon name={cfgAoVivo ? 'checkbox' : 'square-outline'} size={20} color={colors.heartRed} />
-            <Text style={styles.itemTitle}>Culto está AO VIVO agora (ativa selo ao vivo)</Text>
+            <Text style={styles.itemTitle}>Culto está AO VIVO agora (ativa selo vermelho no site e no app)</Text>
           </TouchableOpacity>
           <TextInput
             style={styles.input}
@@ -731,71 +1387,144 @@ export default function AdminScreen() {
             onChangeText={setCfgAlertaUrgente}
           />
           <TextInput style={styles.input} placeholder="Título do culto destaque" value={cfgTituloCulto} onChangeText={setCfgTituloCulto} />
-          <TextInput style={styles.input} placeholder="Link do YouTube" value={cfgLinkYoutube} onChangeText={setCfgLinkYoutube} />
-          <TextInput style={[styles.input, { minHeight: 72 }]} placeholder="Texto do Versículo do Dia" multiline value={cfgVersiculoTexto} onChangeText={setCfgVersiculoTexto} />
+          <TextInput style={styles.input} placeholder="Link do YouTube (@ibpmcr ou link da live)" value={cfgLinkYoutube} onChangeText={setCfgLinkYoutube} />
+          <TextInput
+            style={[styles.input, { minHeight: 72 }]}
+            placeholder="Texto do Versículo do Dia"
+            multiline
+            value={cfgVersiculoTexto}
+            onChangeText={setCfgVersiculoTexto}
+          />
           <TextInput style={styles.input} placeholder="Referência Bíblica" value={cfgVersiculoRef} onChangeText={setCfgVersiculoRef} />
-          <TextInput style={[styles.input, { minHeight: 72 }]} placeholder="Reflexão pastoral do dia" multiline value={cfgReflexao} onChangeText={setCfgReflexao} />
-          <Button label="Salvar Configurações" icon="checkmark-done" variant="primary" onPress={salvarConfiguracoes} />
+          <TextInput
+            style={[styles.input, { minHeight: 72 }]}
+            placeholder="Reflexão pastoral do dia"
+            multiline
+            value={cfgReflexao}
+            onChangeText={setCfgReflexao}
+          />
+          <Button label="Salvar Configurações do Culto" icon="checkmark-done" variant="primary" onPress={salvarConfiguracoes} />
         </Card>
       ) : null}
 
-      {tab === 'oracao' ? (
+      {/* =====================================================================
+          ABA ORAÇÕES SIGILOSAS & GABINETE PASTORAL (EXCLUSIVO PASTORADO)
+         ===================================================================== */}
+      {tab === 'oracao' && scopeProfile.canViewConfidentialPrayer ? (
         <View style={styles.twoCol}>
           <Card style={styles.colCard}>
-            <Text style={styles.cardTitle}>Pedidos de Oração (Mural + Refúgio Silencioso)</Text>
-            <View style={styles.listGap}>
-              {oracoes.map((o) => (
-                <View
-                  key={o.id}
-                  style={[styles.itemRow, o.privado && { borderColor: colors.heartRed, backgroundColor: '#FFF5F5' }]}
+            <View style={styles.rowInline}>
+              <Text style={styles.cardTitle}>Pedidos de Oração</Text>
+              <Badge label="🔒 Sigilo Pastoral Ativo" tone="red" />
+            </View>
+            <View style={styles.rowInline}>
+              {(
+                [
+                  { id: 'todos', label: `Todos (${oracoes.length})` },
+                  { id: 'sigilo', label: `🔒 Sigilosos (${oracoesSigilosas.length})` },
+                  { id: 'mural', label: `Mural (${oracoes.length - oracoesSigilosas.length})` },
+                ] as const
+              ).map((f) => (
+                <TouchableOpacity
+                  key={f.id}
+                  onPress={() => setFiltroOracao(f.id)}
+                  style={[styles.tabPill, filtroOracao === f.id && styles.tabPillActive]}
                 >
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <View style={styles.rowInline}>
-                      <Text style={styles.itemTitle}>{o.autor}</Text>
-                      <Badge
-                        label={o.privado ? 'SIGILO PASTORAL' : `Mural (${o.orando_count} orando)`}
-                        tone={o.privado ? 'red' : 'blue'}
-                      />
-                    </View>
-                    <Text style={styles.sub}>{o.pedido}</Text>
-                  </View>
-                  <TouchableOpacity onPress={() => excluirItem('pedidos_oracao', o.id)} style={styles.delBtn}>
-                    <AppIcon name="trash-outline" size={18} color={colors.danger} />
-                  </TouchableOpacity>
-                </View>
+                  <Text style={[styles.tabPillText, filtroOracao === f.id && styles.tabPillTextActive]}>
+                    {f.label}
+                  </Text>
+                </TouchableOpacity>
               ))}
+            </View>
+
+            <View style={styles.listGap}>
+              {oracoesFiltradas.map((o) => {
+                const st = o.status_pastoral || 'novo';
+                return (
+                  <View
+                    key={o.id}
+                    style={[
+                      styles.itemRow,
+                      o.privado && { borderColor: colors.heartRed, backgroundColor: '#FFF5F5' },
+                    ]}
+                  >
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <View style={styles.rowInline}>
+                        <Text style={styles.itemTitle}>{o.autor}</Text>
+                        <Badge
+                          label={o.privado ? 'SIGILO PASTORAL' : `Mural (${o.orando_count} orando)`}
+                          tone={o.privado ? 'red' : 'blue'}
+                        />
+                        <Badge
+                          label={st === 'respondido' ? 'Respondido' : st === 'em_intercessao' ? 'Orando' : 'Novo'}
+                          tone={st === 'respondido' ? 'green' : 'gold'}
+                        />
+                      </View>
+                      <Text style={styles.sub}>{o.pedido}</Text>
+                    </View>
+                    <View style={{ gap: 6, alignItems: 'flex-end' }}>
+                      <Button
+                        label={st === 'novo' ? 'Interceder' : st === 'em_intercessao' ? 'Respondido' : 'Reabrir'}
+                        variant="outline"
+                        onPress={() => avancarEtapaOracao(o)}
+                        style={{ minHeight: 30, paddingVertical: 3, paddingHorizontal: 8 }}
+                      />
+                      <TouchableOpacity onPress={() => excluirItem('pedidos_oracao', o.id)} style={styles.delBtn}>
+                        <AppIcon name="trash-outline" size={16} color={colors.danger} />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                );
+              })}
             </View>
           </Card>
 
           <Card style={styles.colCard}>
             <Text style={styles.cardTitle}>Agendamentos de Gabinete Pastoral</Text>
+            <Text style={styles.sub}>
+              Toque no status para avançar o acompanhamento (Pendente → Agendado → Atendido).
+            </Text>
             <View style={styles.listGap}>
               {gabinetes.length === 0 ? (
                 <Text style={styles.sub}>Nenhum pedido de gabinete pendente.</Text>
               ) : (
                 gabinetes.map((g) => (
                   <View key={g.id} style={styles.itemRow}>
-                    <View style={{ flex: 1, gap: 3 }}>
-                      <Text style={styles.itemTitle}>{g.nome}</Text>
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <View style={styles.rowInline}>
+                        <Text style={styles.itemTitle}>{g.nome}</Text>
+                        <Badge
+                          label={(g.status || 'pendente').toUpperCase()}
+                          tone={g.status === 'atendido' ? 'green' : g.status === 'agendado' ? 'blue' : 'gold'}
+                        />
+                      </View>
                       <Text style={styles.sub}>{g.assunto}</Text>
                       <Text style={styles.sub}>Preferência: {g.preferencia_horario || 'A combinar'}</Text>
                     </View>
-                    {g.whatsapp ? (
+                    <View style={{ gap: 6, alignItems: 'flex-end' }}>
                       <Button
-                        label="Chamar"
-                        icon="logo-whatsapp"
-                        variant="whatsapp"
-                        onPress={() =>
-                          Linking.openURL(
-                            buildWhatsAppUrl(
-                              g.whatsapp,
-                              `Paz do Senhor, ${g.nome}! Recebemos seu pedido de Gabinete Pastoral na IBPMCR. Vamos combinar um horário para conversar.`
-                            )
-                          )
-                        }
-                        style={{ minHeight: 34, paddingVertical: 4, paddingHorizontal: 10 }}
+                        label="Avançar"
+                        variant="outline"
+                        onPress={() => avancarEtapaGabinete(g)}
+                        style={{ minHeight: 30, paddingVertical: 3, paddingHorizontal: 10 }}
                       />
-                    ) : null}
+                      {g.whatsapp ? (
+                        <Button
+                          label="WhatsApp"
+                          icon="logo-whatsapp"
+                          variant="whatsapp"
+                          onPress={() =>
+                            Linking.openURL(
+                              buildWhatsAppUrl(
+                                g.whatsapp,
+                                `Paz do Senhor, ${g.nome}! Recebemos seu pedido de Gabinete Pastoral na IBPMCR. Vamos combinar um horário para conversar.`
+                              )
+                            )
+                          }
+                          style={{ minHeight: 30, paddingVertical: 3, paddingHorizontal: 10 }}
+                        />
+                      ) : null}
+                    </View>
                   </View>
                 ))
               )}
@@ -804,92 +1533,136 @@ export default function AdminScreen() {
         </View>
       ) : null}
 
-      {tab === 'pessoas' ? (
+      {/* =====================================================================
+          ABA ACOLHIMENTO (48H), ANIVERSARIANTES & INSCRIÇÕES
+         ===================================================================== */}
+      {tab === 'pessoas' && scopeProfile.canManageVisitors ? (
         <View style={styles.twoCol}>
           <Card style={styles.colCard}>
-            <Text style={styles.cardTitle}>Aniversariantes Cadastrados (Vida &amp; Casamento)</Text>
+            <Badge label="Jornada de Assimilação (SLA 48h)" tone="gold" />
+            <Text style={styles.cardTitle}>Visitantes ("Sou Novo")</Text>
             <Text style={styles.sub}>
-              Lista pronta para o Pr. Anderson chamar e orar no altar aos domingos sem esquecer ninguém!
+              Padrão Rock RMS / Elevation: acolha todo visitante em até 48h e avance o status até integrá-lo numa RCA!
             </Text>
             <View style={styles.listGap}>
-              {aniversariantes.length === 0 ? (
-                <Text style={styles.sub}>
-                  Quando os membros preencherem nascimento/casamento na aba Membro, aparecerão aqui.
-                </Text>
+              {visitantes.length === 0 ? (
+                <Text style={styles.sub}>Nenhum visitante cadastrado ainda.</Text>
               ) : (
-                aniversariantes.map((p) => (
-                  <View key={p.id} style={styles.itemRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.itemTitle}>{p.nome_completo}</Text>
-                      <Text style={styles.sub}>
-                        {p.data_nascimento ? `🎂 Nasc.: ${p.data_nascimento}` : ''}{' '}
-                        {p.data_casamento ? `• 💍 Casamento: ${p.data_casamento}` : ''}
-                      </Text>
+                visitantes.map((v) => {
+                  const etapa = v.status_acolhimento || (v.acompanhado ? 'contato_feito' : 'novo');
+                  return (
+                    <View key={v.id} style={styles.itemRow}>
+                      <View style={{ flex: 1, gap: 4 }}>
+                        <View style={styles.rowInline}>
+                          <Text style={styles.itemTitle}>{v.nome}</Text>
+                          <Badge
+                            label={VISITANTE_LABEL[etapa] || etapa}
+                            tone={etapa === 'integrado' ? 'green' : etapa === 'novo' ? 'red' : 'blue'}
+                          />
+                        </View>
+                        <Text style={styles.sub}>
+                          WhatsApp: {v.whatsapp} {v.como_conheceu ? `• ${v.como_conheceu}` : ''}
+                        </Text>
+                      </View>
+                      <View style={{ gap: 6, alignItems: 'flex-end' }}>
+                        <Button
+                          label="Avançar"
+                          variant="outline"
+                          onPress={() => avancarEtapaVisitante(v)}
+                          style={{ minHeight: 30, paddingVertical: 3, paddingHorizontal: 10 }}
+                        />
+                        <Button
+                          label="Acolher"
+                          icon="logo-whatsapp"
+                          variant="whatsapp"
+                          onPress={() =>
+                            Linking.openURL(
+                              buildWhatsAppUrl(
+                                v.whatsapp,
+                                `Olá ${v.nome}! Paz do Senhor! Somos da equipe de acolhimento da IBPM Carvalho Ramos. Que alegria receber sua visita! Podemos te apresentar uma RCA perto da sua casa?`
+                              )
+                            )
+                          }
+                          style={{ minHeight: 30, paddingVertical: 3, paddingHorizontal: 10 }}
+                        />
+                      </View>
                     </View>
-                  </View>
-                ))
+                  );
+                })
               )}
             </View>
           </Card>
 
           <Card style={styles.colCard}>
-            <Text style={styles.cardTitle}>Visitantes ("Sou Novo")</Text>
-            <View style={styles.listGap}>
-              {visitantes.length === 0 ? (
-                <Text style={styles.sub}>Nenhum visitante cadastrado ainda.</Text>
-              ) : (
-                visitantes.map((v) => (
-                  <View key={v.id} style={styles.itemRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.itemTitle}>{v.nome}</Text>
-                      <Text style={styles.sub}>
-                        WhatsApp: {v.whatsapp} {v.como_conheceu ? `• ${v.como_conheceu}` : ''}
-                      </Text>
-                    </View>
-                    <Button
-                      label="Acolher"
-                      icon="logo-whatsapp"
-                      variant="whatsapp"
-                      onPress={() =>
-                        Linking.openURL(
-                          buildWhatsAppUrl(
-                            v.whatsapp,
-                            `Olá ${v.nome}! Paz do Senhor! Somos da equipe de acolhimento da IBPM Carvalho Ramos. Que alegria receber seu contato!`
-                          )
-                        )
-                      }
-                      style={{ minHeight: 36, paddingVertical: 6, paddingHorizontal: 12 }}
-                    />
-                  </View>
-                ))
-              )}
-            </View>
+            {scopeProfile.canManageBirthdays ? (
+              <>
+                <View style={[styles.rowInline, { justifyContent: 'space-between' }]}>
+                  <Text style={styles.cardTitle}>Aniversariantes ({aniversariantes.length})</Text>
+                  <Button
+                    label="Copiar p/ Altar"
+                    icon="copy-outline"
+                    variant="outline"
+                    onPress={copiarListaAniversariantes}
+                    style={{ minHeight: 32, paddingVertical: 4, paddingHorizontal: 10 }}
+                  />
+                </View>
+                <Text style={styles.sub}>
+                  Lista pronta para o Pr. Anderson chamar e orar no altar aos domingos sem esquecer ninguém!
+                </Text>
+                <View style={styles.listGap}>
+                  {aniversariantes.length === 0 ? (
+                    <Text style={styles.sub}>
+                      Quando os membros preencherem nascimento/casamento na aba Membro, aparecerão aqui.
+                    </Text>
+                  ) : (
+                    aniversariantes.map((p) => (
+                      <View key={p.id} style={styles.itemRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.itemTitle}>{p.nome_completo}</Text>
+                          <Text style={styles.sub}>
+                            {p.data_nascimento ? `🎂 Nasc.: ${p.data_nascimento}` : ''}{' '}
+                            {p.data_casamento ? `• 💍 Casamento: ${p.data_casamento}` : ''}
+                          </Text>
+                        </View>
+                      </View>
+                    ))
+                  )}
+                </View>
+              </>
+            ) : null}
 
             <View style={[styles.rowInline, { justifyContent: 'space-between', marginTop: spacing.md }]}>
-              <Text style={styles.cardTitle}>Inscrições ({inscEventos.length})</Text>
+              <Text style={styles.cardTitle}>Inscrições em Eventos ({inscEventos.length})</Text>
               <Button
                 label="Copiar Lista"
                 icon="copy-outline"
                 variant="outline"
                 onPress={copiarListaInscritos}
-                style={{ minHeight: 34, paddingVertical: 4, paddingHorizontal: 10 }}
+                style={{ minHeight: 32, paddingVertical: 4, paddingHorizontal: 10 }}
               />
             </View>
             <View style={styles.listGap}>
-              {inscEventos.map((ie) => (
-                <View key={ie.id} style={styles.itemRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.itemTitle}>{ie.nome_membro}</Text>
-                    <Text style={styles.sub}>{ie.telefone || 'Sem telefone'}</Text>
+              {inscEventos.length === 0 ? (
+                <Text style={styles.sub}>Nenhuma inscrição registrada ainda.</Text>
+              ) : (
+                inscEventos.map((ie) => (
+                  <View key={ie.id} style={styles.itemRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.itemTitle}>{ie.nome_membro}</Text>
+                      <Text style={styles.sub}>{ie.telefone || 'Sem telefone'}</Text>
+                    </View>
                   </View>
-                </View>
-              ))}
+                ))
+              )}
             </View>
           </Card>
         </View>
       ) : null}
 
-      {tab === 'celulas' ? (
+      {/* =====================================================================
+          ABA RCAs (CÉLULAS)
+         ===================================================================== */}
+      {tab === 'celulas' && scopeProfile.allowedTabs.includes('celulas') ? (
         <Card>
           <Text style={styles.cardTitle}>Cadastrar Nova RCA (Reunião de Corações Ardentes)</Text>
           <View style={styles.twoCol}>
@@ -920,20 +1693,36 @@ export default function AdminScreen() {
         </Card>
       ) : null}
 
-      {tab === 'escalas' ? (
+      {/* =====================================================================
+          ABA ESCALAS DE VOLUNTÁRIOS
+         ===================================================================== */}
+      {tab === 'escalas' && scopeProfile.allowedTabs.includes('escalas') ? (
         <Card>
-          <Text style={styles.cardTitle}>Escalas de Voluntários &amp; Centro de Comunhão</Text>
+          <Text style={styles.cardTitle}>Escalas de Voluntários &amp; Ministérios</Text>
           <View style={styles.twoCol}>
             <TextInput style={[styles.input, { flex: 1 }]} placeholder="Culto / Evento ou Centro de Comunhão" value={escCulto} onChangeText={setEscCulto} />
             <TextInput style={[styles.input, { flex: 1 }]} placeholder="Data e Hora" value={escData} onChangeText={setEscData} />
           </View>
           <View style={styles.twoCol}>
-            <TextInput style={[styles.input, { flex: 1 }]} placeholder="Ministério (Louvor, Mídia, LIBRAS, Cantina...)" value={escMin} onChangeText={setEscMin} />
+            <TextInput style={[styles.input, { flex: 1 }]} placeholder="Ministério (Louvor, Mídia, Salinha Kids, Cantina...)" value={escMin} onChangeText={setEscMin} />
             <TextInput style={[styles.input, { flex: 1 }]} placeholder="Voluntário ou Departamento" value={escVol} onChangeText={setEscVol} />
           </View>
           <Button label="Adicionar à Escala" icon="add-circle-outline" variant="primary" onPress={criarEscala} />
+
+          <View style={[styles.rowInline, { marginTop: spacing.sm }]}>
+            {['Todos', 'Louvor', 'Mídia', 'Kids', 'Recepção', 'Cantina'].map((m) => (
+              <TouchableOpacity
+                key={m}
+                onPress={() => setFiltroEscalaMin(m)}
+                style={[styles.tabPill, filtroEscalaMin === m && styles.tabPillActive]}
+              >
+                <Text style={[styles.tabPillText, filtroEscalaMin === m && styles.tabPillTextActive]}>{m}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
           <View style={styles.listGap}>
-            {escalas.map((esc) => (
+            {escalasFiltradas.map((esc) => (
               <View key={esc.id} style={styles.itemRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.itemTitle}>
@@ -951,11 +1740,108 @@ export default function AdminScreen() {
           </View>
         </Card>
       ) : null}
+
+      {/* =====================================================================
+          ABA EQUIPE, CARGOS & PERMISSÕES (EXCLUSIVO PASTOR & SUPERADMIN)
+         ===================================================================== */}
+      {tab === 'equipe' && scopeProfile.canManageTeam ? (
+        <Card>
+          <Badge label="Governança Pastoral (RBAC por Ministério)" tone="gold" />
+          <Text style={styles.cardTitle}>Equipe, Lideranças &amp; Permissões de Acesso</Text>
+          <Text style={styles.sub}>
+            O Pastor pode promover, trocar o ministério ou revogar o acesso administrativo de qualquer irmão em 1 toque — sem precisar abrir o Supabase.
+          </Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Buscar membro ou ministério (Ex: Carla, Cantina, Kids...)"
+            value={filtroEquipe}
+            onChangeText={setFiltroEquipe}
+          />
+          <View style={styles.listGap}>
+            {equipeFiltrada.map((m) => {
+              const mScope = resolveAdminScope(m);
+              const mProfile = SCOPE_PROFILES[mScope];
+              return (
+                <View key={m.id} style={[styles.itemRow, { flexDirection: 'column', alignItems: 'stretch' }]}>
+                  <View style={[styles.rowInline, { justifyContent: 'space-between' }]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.itemTitle}>{m.nome_completo}</Text>
+                      <Text style={styles.sub}>
+                        Tel: {m.telefone || '—'} • Cargo DB: {m.role} • Ministério: {m.ministerio || 'Congregação'}
+                      </Text>
+                    </View>
+                    <Badge label={`${mProfile.emoji} ${mProfile.shortLabel}`} tone={mProfile.badgeTone} />
+                  </View>
+                  <View style={styles.chipsList}>
+                    {MINISTRY_PRESETS.map((preset) => {
+                      const isCurrent =
+                        m.role === preset.role &&
+                        (m.ministerio || '').toLowerCase() === preset.ministerio.toLowerCase();
+                      return (
+                        <TouchableOpacity
+                          key={preset.label}
+                          onPress={() =>
+                            atualizarCargoMembro(m.id, m.nome_completo, preset.role, preset.ministerio)
+                          }
+                          style={[styles.presetBtn, isCurrent && styles.presetBtnActive]}
+                        >
+                          <Text style={[styles.presetBtnText, isCurrent && styles.presetBtnTextActive]}>
+                            {preset.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </Card>
+      ) : null}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
+  simBar: {
+    backgroundColor: '#1E1A17',
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.flameGold,
+    gap: spacing.sm,
+  },
+  simHeaderRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  simTitle: { fontSize: 13, fontWeight: '700', color: '#FDE68A' },
+  simResetBtn: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+    backgroundColor: colors.heartRed,
+  },
+  simResetText: { fontSize: 11, fontWeight: '800', color: '#FFF' },
+  simChipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  simChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+  },
+  simChipActive: {
+    backgroundColor: colors.flameGold,
+    borderColor: colors.flameGold,
+  },
+  simChipText: { fontSize: 12, fontWeight: '700', color: '#F5EFE6' },
+  simChipTextActive: { color: '#1A1412' },
+
   adminHero: {
     backgroundColor: colors.navyDark,
     borderRadius: radius.xl,
@@ -966,8 +1852,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.md,
   },
-  heroTitle: { ...typography.h1, color: colors.textInverse, marginTop: 4 },
+  heroTitle: { ...typography.h1, color: colors.textInverse, marginTop: 2 },
   heroSub: { ...typography.caption, color: colors.textInverseSoft, marginTop: 2 },
+
   tabsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tabPill: {
     paddingHorizontal: spacing.md,
@@ -980,6 +1867,50 @@ const styles = StyleSheet.create({
   tabPillActive: { backgroundColor: colors.navy, borderColor: colors.navy },
   tabPillText: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
   tabPillTextActive: { color: colors.textInverse },
+
+  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  kpiCard: {
+    flex: 1,
+    minWidth: 175,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    gap: 4,
+  },
+  kpiOverline: { fontSize: 10, fontWeight: '800', letterSpacing: 0.7, color: colors.textMuted },
+  kpiValue: { fontSize: 26, fontWeight: '900', color: colors.navy },
+
+  quickActionsCol: { gap: spacing.sm, marginTop: spacing.xs },
+  scopeChecklist: { gap: spacing.sm, marginTop: spacing.xs },
+  chipsList: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  shieldBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.md,
+  },
+
+  presetBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  presetBtnActive: {
+    backgroundColor: colors.navy,
+    borderColor: colors.navy,
+  },
+  presetBtnText: { fontSize: 11, fontWeight: '700', color: colors.textSecondary },
+  presetBtnTextActive: { color: colors.textInverse },
+
   twoCol: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
   colCard: { flex: 1, minWidth: 300 },
   cardTitle: { ...typography.h3, color: colors.textPrimary },

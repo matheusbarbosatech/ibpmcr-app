@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/AuthContext';
+import { SCOPE_PROFILES } from '../../lib/adminPermissions';
 import {
   CHURCH_INFO,
   PIX_DESTINOS,
@@ -60,7 +61,8 @@ async function copyText(text: string): Promise<boolean> {
 
 export default function PerfilScreen() {
   const router = useRouter();
-  const { user, perfil, isAdmin, isLeaderOrAdmin, signOut, refreshPerfil } = useAuth();
+  const { user, perfil, isAdmin, isSuperAdmin, isLeaderOrAdmin, adminScope, signOut, refreshPerfil } = useAuth();
+  const scopeInfo = SCOPE_PROFILES[adminScope];
   const { showToast } = useToast();
 
   // PIX Discriminado por Projeto + Valor Rápido opcional
@@ -212,11 +214,12 @@ export default function PerfilScreen() {
     showToast('Sua conta e dados pessoais foram removidos com sucesso.', 'info');
   }
 
-  const roleLabel =
-    perfil?.role === 'admin'
+  const roleLabel = isSuperAdmin
+    ? 'SUPERADMIN • ACESSO TOTAL'
+    : perfil?.role === 'admin'
       ? 'PASTOR / ADMIN'
       : perfil?.role === 'lider'
-        ? 'LÍDER DE MINISTÉRIO'
+        ? `LÍDER • ${scopeInfo.shortLabel.toUpperCase()}`
         : 'MEMBRO OFICIAL';
 
   return (
@@ -408,7 +411,13 @@ export default function PerfilScreen() {
           <View style={styles.memberActionsRow}>
             {isLeaderOrAdmin ? (
               <Button
-                label={isAdmin ? 'Painel Admin (Pastor/Secretaria)' : 'Painel de Liderança'}
+                label={
+                  isSuperAdmin
+                    ? 'Painel SuperAdmin (Acesso Total)'
+                    : isAdmin
+                      ? 'Painel Pastoral (Acesso Total)'
+                      : `Painel — ${scopeInfo.shortLabel}`
+                }
                 icon="settings-outline"
                 variant="primary"
                 onPress={() => router.push('/admin')}
