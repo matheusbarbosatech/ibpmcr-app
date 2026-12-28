@@ -46,17 +46,30 @@ export default function ComunidadeHubScreen() {
           })}
         </View>
 
-        {/* ATALHO COMUNIDADE NA PALAVRA (DEVOCIONAL COM COMENTÁRIOS) */}
-        <TouchableOpacity
-          onPress={() => router.push('/devocional')}
-          style={styles.devoBanner}
-          accessibilityRole="button"
-        >
-          <AppIcon name="book-outline" size={15} color={colors.flameText} />
-          <Text style={styles.devoBannerText}>
-            Comunidade na Palavra: leia o Devocional de hoje e compartilhe seu "Amém" →
-          </Text>
-        </TouchableOpacity>
+        {/* ATALHOS COMUNIDADE NA PALAVRA + LOJINHA & BAZAR */}
+        <View style={{ flexDirection: 'row', gap: 8, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
+          <TouchableOpacity
+            onPress={() => router.push('/devocional')}
+            style={[styles.devoBanner, { flex: 1.4 }]}
+            accessibilityRole="button"
+          >
+            <AppIcon name="book-outline" size={15} color={colors.flameText} />
+            <Text style={styles.devoBannerText} numberOfLines={1}>
+              Devocional &amp; "Amém" →
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => router.push('/loja')}
+            style={[styles.devoBanner, { flex: 1, backgroundColor: colors.heartRedSoft, borderColor: '#E8BFC0' }]}
+            accessibilityRole="button"
+          >
+            <AppIcon name="bag-handle-outline" size={15} color={colors.heartRed} />
+            <Text style={[styles.devoBannerText, { color: colors.heartRed }]} numberOfLines={1}>
+              Lojinha &amp; Bazar →
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* CONTEÚDO REAL DA SUB-ABA SELECIONADA */}

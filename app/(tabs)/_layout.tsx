@@ -26,6 +26,15 @@ function HeaderRightActions() {
 
   return (
     <View style={styles.headerActions}>
+      <TouchableOpacity
+        onPress={() => router.push('/buscar')}
+        style={styles.searchIconBtn}
+        accessibilityRole="button"
+        accessibilityLabel="Pesquisar no aplicativo"
+      >
+        <AppIcon name="search" size={16} color={colors.textInverse} />
+      </TouchableOpacity>
+
       {isLeaderOrAdmin ? (
         <TouchableOpacity
           onPress={() => router.push('/admin')}
@@ -206,6 +215,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     marginRight: spacing.md,
+  },
+  searchIconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.full,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   adminPill: {
     flexDirection: 'row',

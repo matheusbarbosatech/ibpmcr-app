@@ -16,7 +16,7 @@ import {
 } from '../components/ui';
 import { colors, spacing, radius, typography, layout } from '../theme/tokens';
 
-type AdminTab = 'avisos' | 'cantina' | 'devocional' | 'oracao' | 'pessoas' | 'celulas' | 'escalas';
+type AdminTab = 'avisos' | 'cantina' | 'loja' | 'devocional' | 'oracao' | 'pessoas' | 'celulas' | 'escalas';
 
 export default function AdminScreen() {
   const router = useRouter();
@@ -36,6 +36,8 @@ export default function AdminScreen() {
   const [escalas, setEscalas] = useState<any[]>([]);
   const [cantinaItens, setCantinaItens] = useState<any[]>([]);
   const [cantinaPedidos, setCantinaPedidos] = useState<any[]>([]);
+  const [lojaItens, setLojaItens] = useState<any[]>([]);
+  const [lojaPedidos, setLojaPedidos] = useState<any[]>([]);
 
   // Configurações editáveis (Culto Ao Vivo, Devocional, Cantina & Alerta Urgente)
   const [cfgAoVivo, setCfgAoVivo] = useState(false);
@@ -60,6 +62,14 @@ export default function AdminScreen() {
   const [novoItemNome, setNovoItemNome] = useState('');
   const [novoItemPreco, setNovoItemPreco] = useState('8.00');
 
+  const [lojaNome, setLojaNome] = useState('');
+  const [lojaCat, setLojaCat] = useState<'camisa' | 'ebd' | 'bazar'>('camisa');
+  const [lojaPreco, setLojaPreco] = useState('55.00');
+  const [lojaTamanhos, setLojaTamanhos] = useState('P,M,G,GG,Baby Look');
+  const [lojaDestino, setLojaDestino] = useState('Missões Sertão do Piauí');
+  const [lojaFoto, setLojaFoto] = useState('');
+  const [lojaUnica, setLojaUnica] = useState(false);
+
   const [celNome, setCelNome] = useState('');
   const [celDia, setCelDia] = useState('Segunda • 19:30');
   const [celBairro, setCelBairro] = useState('Carvalho Ramos');
@@ -73,7 +83,7 @@ export default function AdminScreen() {
 
   const carregarTudo = useCallback(async () => {
     if (!isLeaderOrAdmin) return;
-    const [a, e, o, gab, v, ie, perfisRes, c, esc, cfg, cItens, cPeds] = await Promise.all([
+    const [a, e, o, gab, v, ie, perfisRes, c, esc, cfg, cItens, cPeds, lItens, lPeds] = await Promise.all([
       supabase.from('avisos').select('*').order('criado_em', { ascending: false }),
       supabase.from('eventos').select('*').order('criado_em', { ascending: false }),
       isAdmin
@@ -96,6 +106,8 @@ export default function AdminScreen() {
       supabase.from('configuracoes_igreja').select('*').eq('id', 1).maybeSingle(),
       supabase.from('cantina_itens').select('*').order('ordem', { ascending: true }),
       supabase.from('cantina_pedidos').select('*').order('criado_em', { ascending: false }).limit(40),
+      supabase.from('loja_itens').select('*').order('ordem', { ascending: true }),
+      supabase.from('loja_pedidos').select('*').order('criado_em', { ascending: false }).limit(40),
     ]);
 
     if (a.data) setAvisos(a.data);
@@ -113,6 +125,8 @@ export default function AdminScreen() {
     if (esc.data) setEscalas(esc.data);
     if (cItens.data) setCantinaItens(cItens.data);
     if (cPeds.data) setCantinaPedidos(cPeds.data);
+    if (lItens.data) setLojaItens(lItens.data);
+    if (lPeds.data) setLojaPedidos(lPeds.data);
     if (cfg.data) {
       setCfgAoVivo(!!cfg.data.culto_ao_vivo);
       setCfgCantinaAberta(cfg.data.cantina_aberta !== false);
@@ -275,6 +289,44 @@ export default function AdminScreen() {
     carregarTudo();
   }
 
+  async function adicionarItemLoja() {
+    if (!lojaNome.trim()) {
+      showToast('Informe o nome do produto / peça do bazar.', 'error');
+      return;
+    }
+    const preco = parseFloat(lojaPreco.replace(',', '.')) || 0;
+    const { error } = await supabase.from('loja_itens').insert({
+      nome: lojaNome.trim(),
+      categoria: lojaCat,
+      preco,
+      destino_renda: lojaDestino.trim() || 'Obra & Missões IBPMCR',
+      tamanhos: lojaTamanhos.trim() || null,
+      peca_unica: lojaUnica || lojaCat === 'bazar',
+      foto_url: lojaFoto.trim() || null,
+      ativo: true,
+      esgotado: false,
+    });
+    if (error) showToast(error.message, 'error');
+    else {
+      setLojaNome('');
+      setLojaFoto('');
+      showToast('Produto publicado na Lojinha & Bazar!', 'success');
+      carregarTudo();
+    }
+  }
+
+  async function alternarVendidoLoja(id: string, atual: boolean) {
+    await supabase.from('loja_itens').update({ esgotado: !atual }).eq('id', id);
+    showToast(!atual ? 'Marcado como Vendido / Esgotado!' : 'Item reativado na loja!', 'success');
+    carregarTudo();
+  }
+
+  async function atualizarPedidoLoja(id: string, status: string) {
+    await supabase.from('loja_pedidos').update({ status }).eq('id', id);
+    showToast(`Encomenda marcada como ${status}!`, 'success');
+    carregarTudo();
+  }
+
   async function criarCelula() {
     if (!celNome.trim() || !celDia.trim() || !celLider.trim()) {
       showToast('Preencha nome, dia/horário e líder da RCA.', 'error');
@@ -337,10 +389,15 @@ export default function AdminScreen() {
     .filter((p) => p.status !== 'cancelado')
     .reduce((acc, p) => acc + Number(p.total || 0), 0);
 
+  const totalCaixaLoja = lojaPedidos
+    .filter((p) => p.status !== 'cancelado')
+    .reduce((acc, p) => acc + Number(p.total || 0), 0);
+
   const tabs: Array<{ key: AdminTab; label: string }> = isAdmin
     ? [
         { key: 'avisos', label: `Avisos & Agenda (${avisos.length + eventos.length})` },
         { key: 'cantina', label: `Cantina (${cantinaPedidos.length})` },
+        { key: 'loja', label: `Lojinha & Bazar (${lojaPedidos.length})` },
         { key: 'devocional', label: 'Culto & Alerta' },
         { key: 'oracao', label: `Orações & Gabinete (${oracoes.length + gabinetes.length})` },
         { key: 'pessoas', label: `Aniversários & Pessoas (${aniversariantes.length + visitantes.length})` },
@@ -350,6 +407,7 @@ export default function AdminScreen() {
     : [
         { key: 'avisos', label: `Avisos & Agenda (${avisos.length + eventos.length})` },
         { key: 'cantina', label: `Cantina (${cantinaPedidos.length})` },
+        { key: 'loja', label: `Lojinha & Bazar (${lojaPedidos.length})` },
         { key: 'celulas', label: `RCAs (${celulas.length})` },
         { key: 'escalas', label: `Escalas (${escalas.length})` },
       ];
@@ -468,6 +526,128 @@ export default function AdminScreen() {
                         variant="navy"
                         onPress={() =>
                           atualizarPedidoCantina(p.id, p.status === 'reservado' ? 'pago' : 'entregue')
+                        }
+                        style={{ minHeight: 34, paddingVertical: 4, paddingHorizontal: 10 }}
+                      />
+                    ) : (
+                      <Badge label="Entregue" tone="green" />
+                    )}
+                  </View>
+                ))
+              )}
+            </View>
+          </Card>
+        </View>
+      ) : null}
+
+      {tab === 'loja' ? (
+        <View style={styles.twoCol}>
+          <Card style={styles.colCard}>
+            <Text style={styles.cardTitle}>Cadastrar Item — Lojinha, EBD &amp; Bazar</Text>
+            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+              {([
+                { id: 'camisa', label: '👕 Camisa' },
+                { id: 'ebd', label: '📚 EBD / Livro' },
+                { id: 'bazar', label: '💛 Bazar Solidário' },
+              ] as const).map((c) => (
+                <TouchableOpacity
+                  key={c.id}
+                  onPress={() => {
+                    setLojaCat(c.id);
+                    if (c.id === 'bazar') setLojaUnica(true);
+                  }}
+                  style={[styles.tabPill, lojaCat === c.id && styles.tabPillActive]}
+                >
+                  <Text style={[styles.tabPillText, lojaCat === c.id && styles.tabPillTextActive]}>{c.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TextInput
+              style={styles.input}
+              placeholder="Nome (Ex: Camisa 18 Anos / Jaqueta Jeans M)"
+              value={lojaNome}
+              onChangeText={setLojaNome}
+            />
+            <View style={{ flexDirection: 'row', gap: spacing.xs }}>
+              <TextInput
+                style={[styles.input, { width: 110 }]}
+                placeholder="Preço (55.00)"
+                value={lojaPreco}
+                onChangeText={setLojaPreco}
+              />
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                placeholder="Tamanhos (P,M,G,GG ou vazio)"
+                value={lojaTamanhos}
+                onChangeText={setLojaTamanhos}
+              />
+            </View>
+            <TextInput
+              style={styles.input}
+              placeholder="Destino da renda (Ex: Missões Piauí / Salinha Kids)"
+              value={lojaDestino}
+              onChangeText={setLojaDestino}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="URL da foto (opcional — para peça do Bazar)"
+              value={lojaFoto}
+              onChangeText={setLojaFoto}
+            />
+            <TouchableOpacity onPress={() => setLojaUnica(!lojaUnica)} style={styles.checkRow}>
+              <AppIcon name={lojaUnica ? 'checkbox' : 'square-outline'} size={20} color={colors.navy} />
+              <Text style={styles.sub}>Peça Única (ideal para Bazar Beneficente)</Text>
+            </TouchableOpacity>
+            <Button label="Publicar na Lojinha" icon="add-circle-outline" variant="primary" onPress={adicionarItemLoja} />
+
+            <View style={styles.listGap}>
+              {lojaItens.map((it) => (
+                <View key={it.id} style={styles.itemRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.itemTitle}>{it.nome}</Text>
+                    <Text style={styles.sub}>
+                      R$ {Number(it.preco).toFixed(2)} • {it.categoria.toUpperCase()} • {it.esgotado ? 'VENDIDO / ESGOTADO' : 'Disponível'}
+                    </Text>
+                  </View>
+                  <Button
+                    label={it.esgotado ? 'Reativar' : 'Vendido'}
+                    variant={it.esgotado ? 'navy' : 'outline'}
+                    onPress={() => alternarVendidoLoja(it.id, it.esgotado)}
+                    style={{ minHeight: 34, paddingVertical: 4, paddingHorizontal: 10 }}
+                  />
+                  <TouchableOpacity onPress={() => excluirItem('loja_itens', it.id)} style={styles.delBtn}>
+                    <AppIcon name="trash-outline" size={18} color={colors.danger} />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          </Card>
+
+          <Card style={styles.colCard}>
+            <View style={styles.rowInline}>
+              <Text style={styles.cardTitle}>Encomendas &amp; Reservas do Bazar</Text>
+              <Badge label={`Total: R$ ${totalCaixaLoja.toFixed(2)}`} tone="green" />
+            </View>
+            <View style={styles.listGap}>
+              {lojaPedidos.length === 0 ? (
+                <Text style={styles.sub}>Nenhuma encomenda ou reserva da lojinha ainda.</Text>
+              ) : (
+                lojaPedidos.map((p) => (
+                  <View key={p.id} style={styles.itemRow}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={styles.itemTitle}>
+                        {p.codigo_pedido} — {p.nome_cliente} (R$ {Number(p.total).toFixed(2)})
+                      </Text>
+                      <Text style={styles.sub}>
+                        {p.itens_resumo} {p.whatsapp ? `• Zap: ${p.whatsapp}` : ''} • Status: {p.status}
+                      </Text>
+                    </View>
+                    {p.status !== 'entregue' ? (
+                      <Button
+                        label={p.status === 'reservado' ? 'Pago' : 'Entregue'}
+                        variant="navy"
+                        onPress={() =>
+                          atualizarPedidoLoja(p.id, p.status === 'reservado' ? 'pago' : 'entregue')
                         }
                         style={{ minHeight: 34, paddingVertical: 4, paddingHorizontal: 10 }}
                       />

@@ -73,7 +73,8 @@ export type AppIconName =
   | 'clipboard-outline'
   | 'videocam-outline'
   | 'bulb-outline'
-  | 'volume-high-outline';
+  | 'volume-high-outline'
+  | 'bag-handle-outline';
 
 type SvgSpec = {
   filled?: boolean;
@@ -472,6 +473,12 @@ const SVG_ICONS: Record<AppIconName, SvgSpec> = {
   },
   'volume-high-outline': {
     paths: ['M11 5L6 9H2v6h4l5 4V5z', 'M15.54 8.46a5 5 0 0 1 0 7.07', 'M19.07 4.93a10 10 0 0 1 0 14.14'],
+  },
+  'bag-handle-outline': {
+    paths: [
+      'M6 8h12l1 12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L6 8z',
+      'M9 8V6a3 3 0 0 1 6 0v2',
+    ],
   },
 };
 

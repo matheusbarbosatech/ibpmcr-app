@@ -325,6 +325,26 @@ export default function InicioScreen() {
         </TouchableOpacity>
       ) : null}
 
+      {/* BANNER LOJINHA, MATERIAL EBD & BAZAR SOLIDÁRIO */}
+      <TouchableOpacity
+        activeOpacity={0.88}
+        onPress={() => router.push('/loja')}
+        style={styles.cantinaBanner}
+        accessibilityRole="button"
+      >
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={styles.cantinaOverline}>LOJINHA, EBD &amp; BAZAR • RETIRADA NO TEMPLO</Text>
+          <Text style={styles.cantinaTitle}>Camisas, Revistas EBD &amp; Bazar Solidário</Text>
+          <Text style={styles.cantinaSub}>
+            Escolha tamanho, reserve com PIX taxa zero e abençoe Missões Piauí, Salinha Kids e Ação Social.
+          </Text>
+        </View>
+        <View style={[styles.cantinaCta, { backgroundColor: colors.navyDark }]}>
+          <Text style={styles.cantinaCtaText}>Ver Loja</Text>
+          <AppIcon name="bag-handle-outline" size={14} color={colors.textInverse} />
+        </View>
+      </TouchableOpacity>
+
       {/* DESTAQUE EVENTO: FACE A FACE */}
       <TouchableOpacity
         activeOpacity={0.88}

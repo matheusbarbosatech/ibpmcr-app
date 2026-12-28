@@ -43,6 +43,8 @@ export default function RootLayout() {
           <Stack.Screen name="cultos" options={{ title: 'IBPMCR Play • Cultos' }} />
           <Stack.Screen name="biblia" options={{ title: 'Bíblia Sagrada' }} />
           <Stack.Screen name="cantina" options={{ title: 'Cantina de Hoje' }} />
+          <Stack.Screen name="loja" options={{ title: 'Lojinha, EBD & Bazar' }} />
+          <Stack.Screen name="buscar" options={{ title: 'Buscar no App' }} />
           <Stack.Screen name="comunidade" options={{ title: 'Comunidade, Missões & Rifas' }} />
           <Stack.Screen name="checkin-kids" options={{ title: 'Check-in Seguro • Salinha Kids' }} />
           <Stack.Screen name="modo-culto" options={{ title: 'Modo Culto • Domingo' }} />
