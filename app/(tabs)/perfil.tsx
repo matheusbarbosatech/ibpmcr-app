@@ -63,16 +63,17 @@ export default function PerfilScreen() {
   const { user, perfil, isAdmin, isLeaderOrAdmin, signOut, refreshPerfil } = useAuth();
   const { showToast } = useToast();
 
-  // PIX Discriminado por Projeto
+  // PIX Discriminado por Projeto + Valor Rápido opcional
   const [destinoId, setDestinoId] = useState(PIX_DESTINOS[0].id);
+  const [valorPix, setValorPix] = useState<number | undefined>(undefined);
   const destinoAtual = useMemo(
     () => PIX_DESTINOS.find((d) => d.id === destinoId) || PIX_DESTINOS[0],
     [destinoId]
   );
 
   const pixCopiaECola = useMemo(
-    () => gerarPixCopiaECola(undefined, destinoAtual.descricao, undefined, destinoAtual.txid),
-    [destinoAtual]
+    () => gerarPixCopiaECola(valorPix, destinoAtual.descricao, undefined, destinoAtual.txid),
+    [destinoAtual, valorPix]
   );
   const qrCodeUrl = useMemo(() => getPixQrCodeUrl(pixCopiaECola), [pixCopiaECola]);
   const memberQrUrl = useMemo(
@@ -265,6 +266,30 @@ export default function PerfilScreen() {
             })}
           </View>
           <Text style={styles.impactText}>✦ {destinoAtual.impacto}</Text>
+
+          <Text style={[styles.pixFieldLabel, { marginTop: 6 }]}>VALOR RÁPIDO (OPCIONAL)</Text>
+          <View style={styles.destinosWrap}>
+            {[
+              { label: 'Livre', val: undefined },
+              { label: 'R$ 20', val: 20 },
+              { label: 'R$ 50', val: 50 },
+              { label: 'R$ 100', val: 100 },
+              { label: 'R$ 200', val: 200 },
+            ].map((v) => {
+              const active = valorPix === v.val;
+              return (
+                <TouchableOpacity
+                  key={v.label}
+                  onPress={() => setValorPix(v.val)}
+                  style={[styles.destinoChip, active && styles.destinoChipActive]}
+                >
+                  <Text style={[styles.destinoChipText, active && styles.destinoChipTextActive]}>
+                    {v.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
 
         <View style={styles.pixInfoPanel}>
@@ -325,6 +350,41 @@ export default function PerfilScreen() {
           onPress={enviarComprovanteTesouraria}
         />
       </View>
+
+      {/* ATALHOS DA FAMÍLIA & VOLUNTÁRIO */}
+      <Card>
+        <Badge label="Minha Caminhada • IBPMCR V3.0" tone="gold" />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          <Button
+            label="Check-in Salinha Kids"
+            icon="shield-checkmark-outline"
+            variant="outline"
+            onPress={() => router.push('/checkin-kids')}
+            style={{ flex: 1, minWidth: '46%' }}
+          />
+          <Button
+            label="Escalas de Ministério"
+            icon="clipboard-outline"
+            variant="outline"
+            onPress={() => router.push('/escalas')}
+            style={{ flex: 1, minWidth: '46%' }}
+          />
+          <Button
+            label="Modo Culto & Notas"
+            icon="flame"
+            variant="outline"
+            onPress={() => router.push('/modo-culto')}
+            style={{ flex: 1, minWidth: '46%' }}
+          />
+          <Button
+            label="Letras do Louvor"
+            icon="musical-notes-outline"
+            variant="outline"
+            onPress={() => router.push('/louvor')}
+            style={{ flex: 1, minWidth: '46%' }}
+          />
+        </View>
+      </Card>
 
       {/* CARTEIRINHA DIGITAL DO MEMBRO + AUTH */}
       {user ? (

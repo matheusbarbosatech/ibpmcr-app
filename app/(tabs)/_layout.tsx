@@ -85,13 +85,15 @@ export default function TabLayout() {
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          height: Platform.OS === 'ios' ? 84 : 64,
+          height: Platform.OS === 'ios' ? 88 : 70,
           paddingTop: 6,
-          paddingBottom: Platform.OS === 'ios' ? 24 : 8,
+          paddingBottom: Platform.OS === 'ios' ? 24 : 10,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 10.5,
+          lineHeight: 14,
           fontWeight: '700',
+          marginBottom: 2,
         },
         headerStyle: {
           backgroundColor: colors.navyDark,
@@ -116,30 +118,38 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="agenda"
+        name="videos"
         options={{
-          title: 'Agenda',
-          headerTitle: 'Agenda & Eventos',
+          title: 'Play',
+          headerTitle: 'IBPMCR Play • Vídeos',
           tabBarIcon: ({ color, focused }) => (
-            <AppIcon name={focused ? 'calendar' : 'calendar-outline'} size={22} color={color} />
+            <AppIcon
+              name={focused ? 'play-circle' : 'play-circle-outline'}
+              size={22}
+              color={color}
+            />
           ),
         }}
       />
       <Tabs.Screen
-        name="oracao"
+        name="jogos"
         options={{
-          title: 'Oração',
-          headerTitle: 'Mural de Oração',
+          title: 'Jogos',
+          headerTitle: 'IBPMCR Jogos • Bíblia',
           tabBarIcon: ({ color, focused }) => (
-            <AppIcon name={focused ? 'heart' : 'heart-outline'} size={22} color={color} />
+            <AppIcon
+              name={focused ? 'game-controller' : 'game-controller-outline'}
+              size={22}
+              color={color}
+            />
           ),
         }}
       />
       <Tabs.Screen
-        name="celulas"
+        name="comunidade-hub"
         options={{
-          title: 'RCA',
-          headerTitle: 'RCA — Corações Ardentes',
+          title: 'Comunhão',
+          headerTitle: 'Comunidade IBPMCR',
           tabBarIcon: ({ color, focused }) => (
             <AppIcon name={focused ? 'people' : 'people-outline'} size={22} color={color} />
           ),
@@ -159,6 +169,10 @@ export default function TabLayout() {
           ),
         }}
       />
+      {/* Rotas legadas preservadas acessíveis via link/push sem poluir a barra de 5 abas */}
+      <Tabs.Screen name="agenda" options={{ href: null, headerTitle: 'Agenda & Eventos' }} />
+      <Tabs.Screen name="oracao" options={{ href: null, headerTitle: 'Mural de Oração' }} />
+      <Tabs.Screen name="celulas" options={{ href: null, headerTitle: 'RCA — Corações Ardentes' }} />
     </Tabs>
   );
 }

@@ -111,6 +111,237 @@ export const PIX_DESTINOS: PixDestino[] = [
     descricao: 'MIDIA LIBRAS IBPMCR',
     impacto: 'Câmera profissional para lives e transmissão inclusiva com LIBRAS.',
   },
+  {
+    id: 'kids',
+    label: 'Salinha Kids & EBD',
+    txid: 'IBPMKIDS',
+    descricao: 'SALINHA KIDS IBPMCR',
+    impacto: 'Materiais didáticos, bíblias ilustradas e recursos educativos para as crianças.',
+  },
+];
+
+/**
+ * Feature flags da V3.0 — permite estruturar áreas futuras (ex.: Cursos Online / EBD em vídeo)
+ * sem expor conteúdo vazio antes das gravações oficiais.
+ */
+export const IBPMCR_FEATURES = {
+  SHOW_COURSES_TAB: false, // Altere para true quando as primeiras videoaulas/cursos forem gravadas
+  ENABLE_GAMES_HUB: true,
+  ENABLE_CHECKIN_KIDS: true,
+  ENABLE_MODO_CULTO: true,
+} as const;
+
+export interface VideoPlayItem {
+  id: string;
+  videoId: string;
+  titulo: string;
+  subtitulo: string;
+  categoria: 'culto' | 'corte' | 'kids';
+  serie: string;
+  duracao: string;
+  data: string;
+  faixaEtaria?: string;
+  versiculo?: string;
+}
+
+export interface CursoOnlineModulo {
+  id: string;
+  titulo: string;
+  aulas: Array<{
+    id: string;
+    titulo: string;
+    duracao: string;
+    videoId?: string;
+    materialPdfUrl?: string;
+  }>;
+}
+
+export interface CursoOnlineEstrutura {
+  id: string;
+  titulo: string;
+  instrutor: string;
+  categoria: 'Discipulado' | 'Batismo' | 'Liderança RCA' | 'EBD' | 'Família';
+  descricao: string;
+  publicado: boolean;
+  modulos: CursoOnlineModulo[];
+}
+
+export const IBPMCR_PLAY_CATALOG: VideoPlayItem[] = [
+  // CULTOS COMPLETOS OFICIAIS (@ibpmcr)
+  {
+    id: 'c1',
+    videoId: 'tZiVakeLDlY',
+    titulo: 'Domingo — Culto de Natal',
+    subtitulo: 'Celebrando o nascimento de Jesus com toda a família IBPMCR.',
+    categoria: 'culto',
+    serie: 'Culto Especial',
+    duracao: '1h 48min',
+    data: '20/12/2026',
+    versiculo: 'Lucas 2:11',
+  },
+  {
+    id: 'c2',
+    videoId: 'IbqCzFyfMxA',
+    titulo: 'Domingo de Celebração — O Convite',
+    subtitulo: 'Uma palavra profética sobre responder ao chamado de Deus sem reservas.',
+    categoria: 'culto',
+    serie: 'Domingo de Celebração',
+    duracao: '1h 52min',
+    data: '13/12/2026',
+    versiculo: 'Mateus 11:28',
+  },
+  {
+    id: 'c3',
+    videoId: 'rvpamcQXgeM',
+    titulo: 'Quarta Profética — Culto de Poder e Milagres',
+    subtitulo: 'Noite de clamor, intercessão e fé viva na Palavra.',
+    categoria: 'culto',
+    serie: 'Quarta Profética',
+    duracao: '1h 36min',
+    data: '09/12/2026',
+    versiculo: 'Marcos 9:23',
+  },
+  {
+    id: 'c4',
+    videoId: 'J4djDktYqfc',
+    titulo: 'Domingo — Santa Ceia do Senhor',
+    subtitulo: 'Comunhão, aliança e renovo espiritual no 1º domingo do mês.',
+    categoria: 'culto',
+    serie: 'Santa Ceia',
+    duracao: '1h 55min',
+    data: '06/12/2026',
+    versiculo: '1 Coríntios 11:24-26',
+  },
+  {
+    id: 'c5',
+    videoId: 'sTsWf45Bz6Q',
+    titulo: 'Domingo de Celebração — Coração Ardente',
+    subtitulo: 'Mantendo a chama do primeiro amor acesa no altar da casa.',
+    categoria: 'culto',
+    serie: 'Domingo de Celebração',
+    duracao: '1h 44min',
+    data: '29/11/2026',
+    versiculo: 'Lucas 24:32',
+  },
+  // CORTES / REELS DA PALAVRA
+  {
+    id: 'r1',
+    videoId: 'IbqCzFyfMxA',
+    titulo: 'Corte: Quando Deus te faz um convite que muda sua casa',
+    subtitulo: 'Trecho de 60s perfeito para enviar no Status do WhatsApp.',
+    categoria: 'corte',
+    serie: 'Cortes da Palavra',
+    duracao: '01:02',
+    data: 'Semana atual',
+    versiculo: 'Mateus 11:28',
+  },
+  {
+    id: 'r2',
+    videoId: 'rvpamcQXgeM',
+    titulo: 'Corte: A oração que move o impossível na quarta-feira',
+    subtitulo: 'Palavra rápida de encorajamento para quem precisa de força hoje.',
+    categoria: 'corte',
+    serie: 'Quarta Profética',
+    duracao: '00:58',
+    data: 'Recente',
+    versiculo: 'Tiago 5:16',
+  },
+  {
+    id: 'r3',
+    videoId: 'tZiVakeLDlY',
+    titulo: 'Corte: Jesus é a luz que nenhuma escuridão vence',
+    subtitulo: 'Mensagem curta para abençoar um amigo ou familiar.',
+    categoria: 'corte',
+    serie: 'Palavra Viva',
+    duracao: '01:15',
+    data: 'Recente',
+    versiculo: 'João 1:5',
+  },
+  // IBPMCR KIDS VÍDEOS (CURADORIA SEGURA + FUTURAS ANIMAÇÕES PRÓPRIAS)
+  {
+    id: 'k1',
+    videoId: 'tZiVakeLDlY',
+    titulo: 'História Kids: O Nascimento de Jesus (Especial Família)',
+    subtitulo: 'Momento seguro e educativo para assistir com as crianças sem propagandas invasivas.',
+    categoria: 'kids',
+    serie: 'Salinha Kids IBPMCR',
+    duracao: '06 min',
+    data: 'Salinha Kids',
+    faixaEtaria: '3 a 10 anos',
+    versiculo: 'Lucas 2:7',
+  },
+  {
+    id: 'k2',
+    videoId: 'sTsWf45Bz6Q',
+    titulo: 'Louvor & Adoração em Família — Corações Ardentes Kids',
+    subtitulo: 'Ambiente seguro preparado para receber as próximas animações bíblicas autorais da IBPMCR.',
+    categoria: 'kids',
+    serie: 'Animações Bíblicas',
+    duracao: '05 min',
+    data: 'Salinha Kids',
+    faixaEtaria: '3 a 10 anos',
+    versiculo: 'Mateus 19:14',
+  },
+];
+
+/**
+ * Arquitetura pronta para receber os Cursos Online / Videoaulas gravadas pela IBPMCR
+ * (Ativada pela flag IBPMCR_FEATURES.SHOW_COURSES_TAB = true)
+ */
+export const CURSOS_ONLINE_BLUEPRINT: CursoOnlineEstrutura[] = [
+  {
+    id: 'curso-batismo-ibpmcr',
+    titulo: 'Trilha do Batismo & Novos Começos',
+    instrutor: 'Liderança Pastoral IBPMCR',
+    categoria: 'Batismo',
+    descricao: 'Videoaulas práticas sobre salvação, batismo nas águas, vida devocional e aliança com a igreja.',
+    publicado: false,
+    modulos: [
+      {
+        id: 'm1',
+        titulo: 'Módulo 1 — Fundamentos da Fé',
+        aulas: [
+          { id: 'a1', titulo: 'O que é o novo nascimento?', duracao: '12 min' },
+          { id: 'a2', titulo: 'O significado do batismo nas águas', duracao: '15 min' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'curso-lideres-rca',
+    titulo: 'Escola de Líderes & Anfitriões de RCA',
+    instrutor: 'Pr. Anderson & Equipe',
+    categoria: 'Liderança RCA',
+    descricao: 'Como acolher vidas nos lares, conduzir a palavra na RCA e cuidar de pessoas com amor.',
+    publicado: false,
+    modulos: [
+      {
+        id: 'm2',
+        titulo: 'Módulo 1 — Coração de Pastor no Lar',
+        aulas: [
+          { id: 'a3', titulo: 'A visão da RCA na IBPMCR', duracao: '18 min' },
+          { id: 'a4', titulo: 'Acolhendo visitantes e formando discípulos', duracao: '16 min' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'curso-ebd-panoramica',
+    titulo: 'EBD Online — Panorama Bíblico Completo',
+    instrutor: 'Professores EBD IBPMCR',
+    categoria: 'EBD',
+    descricao: 'Estudo organizado de Gênesis a Apocalipse para quem trabalha por escala e quer acompanhar de casa.',
+    publicado: false,
+    modulos: [
+      {
+        id: 'm3',
+        titulo: 'Módulo 1 — Pentateuco e Alianças',
+        aulas: [
+          { id: 'a5', titulo: 'Criação, Queda e Promessa em Gênesis', duracao: '22 min' },
+        ],
+      },
+    ],
+  },
 ];
 
 export interface CantinaItemSeed {

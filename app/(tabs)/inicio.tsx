@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { CHURCH_INFO, FACE_A_FACE_EVENT, buildWhatsAppUrl } from '../../lib/churchConfig';
+import { loadGameProgress, GameProgress, DEFAULT_PROGRESS } from '../../lib/gameProgress';
 import { OnboardingModal } from '../../components/OnboardingModal';
 import {
   AppIcon,
@@ -68,6 +69,11 @@ export default function InicioScreen() {
   const [votoSelecionado, setVotoSelecionado] = useState<number | null>(null);
   const [contagemVotos, setContagemVotos] = useState<number[]>([18, 9, 5, 2]);
   const [showGrade, setShowGrade] = useState(false);
+  const [gameProg, setGameProg] = useState<GameProgress>(DEFAULT_PROGRESS);
+
+  useEffect(() => {
+    loadGameProgress().then(setGameProg);
+  }, []);
 
   const carregarAvisos = useCallback(async () => {
     setLoading(true);
@@ -188,32 +194,86 @@ export default function InicioScreen() {
           {CHURCH_INFO.saudacao} • Domingo às 18h (LIBRAS), EBD às 09h, Quarta às 08h e 19h30, RCA Segunda às 19h30.
         </Text>
 
-        <View style={styles.heroActions}>
+        <View style={{ gap: spacing.sm, marginTop: spacing.xs }}>
           <Button
-            label="Assistir & Anotar"
-            icon="logo-youtube"
+            label="Assistir no IBPMCR Play"
+            icon="play-circle"
             variant="primary"
-            onPress={() => router.push('/cultos')}
-            style={{ flex: 1 }}
+            onPress={() => router.push('/videos')}
           />
-          <Button
-            label="Sou Novo"
-            icon="hand-left"
-            variant="white"
-            onPress={() => router.push('/sou-novo')}
-          />
+          <View style={styles.heroActions}>
+            <Button
+              label="Modo Culto"
+              icon="flame"
+              variant="white"
+              onPress={() => router.push('/modo-culto')}
+              style={{ flex: 1 }}
+            />
+            <Button
+              label="Sou Novo"
+              icon="hand-left"
+              variant="white"
+              onPress={() => router.push('/sou-novo')}
+              style={{ flex: 1 }}
+            />
+          </View>
         </View>
       </View>
 
-      {/* ATALHOS RÁPIDOS (6 AÇÕES ESSENCIAIS EM 2 LINHAS LIMPAS) */}
+      {/* CARD DESTAQUE: DESAFIO BÍBLICO DO DIA (ADULTOS + SALINHA KIDS) */}
+      <TouchableOpacity
+        activeOpacity={0.88}
+        onPress={() => router.push('/jogos')}
+        style={styles.gameBanner}
+        accessibilityRole="button"
+      >
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={styles.gameOverline}>
+            IBPMCR JOGOS • OFENSIVA 🔥 {gameProg.streak} DIAS · ⚡ {gameProg.xp} XP
+          </Text>
+          <Text style={styles.gameTitle}>Desafio Bíblico do Dia + Salinha Kids</Text>
+          <Text style={styles.gameSub}>
+            Termo Bíblico, Conexões, Quiz das RCAs e jogos seguros para crianças (3–10 anos).
+          </Text>
+        </View>
+        <View style={styles.gameCta}>
+          <Text style={styles.cantinaCtaText}>Jogar</Text>
+          <AppIcon name="arrow-forward" size={14} color={colors.textInverse} />
+        </View>
+      </TouchableOpacity>
+
+      {/* ATALHOS RÁPIDOS (8 AÇÕES ESSENCIAIS EM 2 LINHAS LIMPAS) */}
       <View style={styles.quickGrid}>
-        <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/cantina')}>
+        <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/modo-culto')}>
           <View style={styles.quickIconBox}>
-            <AppIcon name="restaurant-outline" size={19} color={colors.heartRed} />
+            <AppIcon name="flame" size={19} color={colors.heartRed} />
           </View>
-          <Text style={styles.quickLabel}>Cantina</Text>
+          <Text style={styles.quickLabel}>Modo Culto</Text>
         </TouchableOpacity>
 
+        <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/checkin-kids')}>
+          <View style={styles.quickIconBox}>
+            <AppIcon name="shield-checkmark-outline" size={19} color={colors.success} />
+          </View>
+          <Text style={styles.quickLabel}>Check-in Kids</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/louvor')}>
+          <View style={styles.quickIconBox}>
+            <AppIcon name="musical-notes-outline" size={19} color={colors.flameText} />
+          </View>
+          <Text style={styles.quickLabel}>Louvor</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/devocional')}>
+          <View style={styles.quickIconBox}>
+            <AppIcon name="sparkles-outline" size={19} color={colors.navy} />
+          </View>
+          <Text style={styles.quickLabel}>Devocional</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.quickGrid}>
         <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/biblia')}>
           <View style={styles.quickIconBox}>
             <AppIcon name="book-outline" size={19} color={colors.navy} />
@@ -221,11 +281,18 @@ export default function InicioScreen() {
           <Text style={styles.quickLabel}>Bíblia</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/comunidade')}>
+        <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/cantina')}>
           <View style={styles.quickIconBox}>
-            <AppIcon name="gift-outline" size={19} color={colors.flameText} />
+            <AppIcon name="restaurant-outline" size={19} color={colors.heartRed} />
           </View>
-          <Text style={styles.quickLabel}>Comunidade</Text>
+          <Text style={styles.quickLabel}>Cantina</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/escalas')}>
+          <View style={styles.quickIconBox}>
+            <AppIcon name="clipboard-outline" size={19} color={colors.flameText} />
+          </View>
+          <Text style={styles.quickLabel}>Escalas</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/perfil')}>
@@ -292,6 +359,12 @@ export default function InicioScreen() {
         {cfg?.devocional_reflexao ? (
           <Text style={styles.avisoDesc}>{cfg.devocional_reflexao}</Text>
         ) : null}
+        <Button
+          label="Abrir Devocional de 3 Min & Trilha 7 Dias"
+          icon="book-outline"
+          variant="outline"
+          onPress={() => router.push('/devocional')}
+        />
       </Card>
 
       {/* ENQUETE OFICIAL DA IGREJA (GOVERNANÇA PARTICIPATIVA) */}
@@ -486,6 +559,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   quickLabel: { fontSize: 11, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+  gameBanner: {
+    backgroundColor: colors.flameSoft,
+    borderWidth: 1.5,
+    borderColor: colors.flameGold,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  gameOverline: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: colors.flameText },
+  gameTitle: { fontFamily: fonts.serif, fontSize: 20, fontWeight: '700', color: colors.textPrimary },
+  gameSub: { fontSize: 12, color: colors.textSecondary, lineHeight: 18 },
+  gameCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.navyDark,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: radius.md,
+  },
   cantinaBanner: {
     backgroundColor: '#FFFDF9',
     borderWidth: 1.5,

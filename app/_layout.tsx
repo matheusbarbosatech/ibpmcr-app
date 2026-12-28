@@ -40,10 +40,15 @@ export default function RootLayout() {
           <Stack.Screen name="sou-novo" options={{ title: 'Sou Novo na IBPMCR' }} />
           <Stack.Screen name="login" options={{ title: 'Entrar / Área do Membro' }} />
           <Stack.Screen name="admin" options={{ title: 'Painel Pastoral & Liderança' }} />
-          <Stack.Screen name="cultos" options={{ title: 'Cultos & Anotações' }} />
+          <Stack.Screen name="cultos" options={{ title: 'IBPMCR Play • Cultos' }} />
           <Stack.Screen name="biblia" options={{ title: 'Bíblia Sagrada' }} />
           <Stack.Screen name="cantina" options={{ title: 'Cantina de Hoje' }} />
           <Stack.Screen name="comunidade" options={{ title: 'Comunidade, Missões & Rifas' }} />
+          <Stack.Screen name="checkin-kids" options={{ title: 'Check-in Seguro • Salinha Kids' }} />
+          <Stack.Screen name="modo-culto" options={{ title: 'Modo Culto • Domingo' }} />
+          <Stack.Screen name="louvor" options={{ title: 'Letras do Louvor & Harpa' }} />
+          <Stack.Screen name="devocional" options={{ title: 'Devocional & Primeiros Passos' }} />
+          <Stack.Screen name="escalas" options={{ title: 'Escalas de Ministérios' }} />
           <Stack.Screen name="privacidade" options={{ title: 'Privacidade & Termos (LGPD)' }} />
           <Stack.Screen
             name="face-a-face"

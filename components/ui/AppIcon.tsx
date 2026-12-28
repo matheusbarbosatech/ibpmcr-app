@@ -60,7 +60,20 @@ export type AppIconName =
   | 'briefcase-outline'
   | 'medkit-outline'
   | 'ticket-outline'
-  | 'star-outline';
+  | 'star-outline'
+  | 'play-circle'
+  | 'play-circle-outline'
+  | 'game-controller'
+  | 'game-controller-outline'
+  | 'musical-notes-outline'
+  | 'happy-outline'
+  | 'trophy-outline'
+  | 'color-palette-outline'
+  | 'school-outline'
+  | 'clipboard-outline'
+  | 'videocam-outline'
+  | 'bulb-outline'
+  | 'volume-high-outline';
 
 type SvgSpec = {
   filled?: boolean;
@@ -378,6 +391,87 @@ const SVG_ICONS: Record<AppIconName, SvgSpec> = {
   },
   'star-outline': {
     paths: ['M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1L12 2z'],
+  },
+  'play-circle': {
+    filled: true,
+    paths: [
+      'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z',
+    ],
+  },
+  'play-circle-outline': {
+    paths: ['M10 8l6 4-6 4V8z'],
+    circles: [{ cx: 12, cy: 12, r: 10 }],
+  },
+  'game-controller': {
+    filled: true,
+    paths: [
+      'M6 7h12a4 4 0 0 1 3.9 4.8l-.8 3.6A3 3 0 0 1 18.2 18c-1.1 0-2.1-.6-2.6-1.5L14.8 15H9.2l-.8 1.5A3 3 0 0 1 5.8 18a3 3 0 0 1-2.9-2.6l-.8-3.6A4 4 0 0 1 6 7zm1 3v1.5H5.5V13H7v1.5h1.5V13H10v-1.5H8.5V10H7zm9.5 1a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z',
+    ],
+  },
+  'game-controller-outline': {
+    paths: [
+      'M6 7h12a4 4 0 0 1 3.9 4.8l-.8 3.6A3 3 0 0 1 18.2 18a3 3 0 0 1-2.6-1.5L14.8 15H9.2l-.8 1.5A3 3 0 0 1 5.8 18a3 3 0 0 1-2.9-2.6l-.8-3.6A4 4 0 0 1 6 7z',
+      'M7.5 10.5v3',
+      'M6 12h3',
+    ],
+    circles: [
+      { cx: 16, cy: 11.5, r: 0.9 },
+      { cx: 18, cy: 13.5, r: 0.9 },
+    ],
+  },
+  'musical-notes-outline': {
+    paths: ['M9 18V5l12-2v13', 'M9 9l12-2'],
+    circles: [
+      { cx: 6, cy: 18, r: 3 },
+      { cx: 18, cy: 16, r: 3 },
+    ],
+  },
+  'happy-outline': {
+    paths: ['M8 14s1.5 2 4 2 4-2 4-2', 'M9 9h.01', 'M15 9h.01'],
+    circles: [{ cx: 12, cy: 12, r: 10 }],
+  },
+  'trophy-outline': {
+    paths: [
+      'M8 21h8',
+      'M12 17v4',
+      'M7 4h10v5a5 5 0 0 1-10 0V4z',
+      'M7 6H4v2a3 3 0 0 0 3 3',
+      'M17 6h3v2a3 3 0 0 1-3 3',
+    ],
+  },
+  'color-palette-outline': {
+    paths: [
+      'M12 2a10 10 0 0 0 0 20h1.5a2.5 2.5 0 0 0 0-5H12a2 2 0 0 1 0-4h4a6 6 0 0 0 6-6c0-2.76-4.48-5-10-5z',
+    ],
+    circles: [
+      { cx: 7.5, cy: 10.5, r: 1 },
+      { cx: 10.5, cy: 7.5, r: 1 },
+      { cx: 14.5, cy: 7.5, r: 1 },
+    ],
+  },
+  'school-outline': {
+    paths: ['M2 9l10-5 10 5-10 5-10-5z', 'M6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5', 'M22 9v6'],
+  },
+  'clipboard-outline': {
+    paths: [
+      'M9 4h6a1 1 0 0 1 1 1v2H8V5a1 1 0 0 1 1-1z',
+      'M16 5h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2',
+      'M9 12h6',
+      'M9 16h6',
+    ],
+  },
+  'videocam-outline': {
+    paths: ['M23 7l-7 5 7 5V7z', 'M3 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z'],
+  },
+  'bulb-outline': {
+    paths: [
+      'M9 18h6',
+      'M10 22h4',
+      'M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.4 1 2.3h6c0-.9.3-1.7 1-2.3A7 7 0 0 0 12 2z',
+    ],
+  },
+  'volume-high-outline': {
+    paths: ['M11 5L6 9H2v6h4l5 4V5z', 'M15.54 8.46a5 5 0 0 1 0 7.07', 'M19.07 4.93a10 10 0 0 1 0 14.14'],
   },
 };
 
