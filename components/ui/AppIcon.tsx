@@ -85,7 +85,8 @@ export type AppIconName =
   | 'compass'
   | 'compass-outline'
   | 'heart-circle'
-  | 'heart-circle-outline';
+  | 'heart-circle-outline'
+  | 'arrow-back';
 
 type SvgSpec = {
   filled?: boolean;
@@ -566,6 +567,9 @@ const SVG_ICONS: Record<AppIconName, SvgSpec> = {
       'M12 16.4l-.7-.6C8.4 13.3 7 11.9 7 10.1A2.4 2.4 0 0 1 9.4 7.7c.9 0 1.9.5 2.6 1.3.7-.8 1.7-1.3 2.6-1.3A2.4 2.4 0 0 1 17 10.1c0 1.8-1.4 3.2-4.3 5.7l-.7.6z',
     ],
     circles: [{ cx: 12, cy: 12, r: 9.5 }],
+  },
+  'arrow-back': {
+    paths: ['M19 12H5', 'M12 19l-7-7 7-7'],
   },
 };
 

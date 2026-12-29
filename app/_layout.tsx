@@ -1,11 +1,11 @@
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { TouchableOpacity, Text, StyleSheet } from 'react-native';
+import { TouchableOpacity, StyleSheet } from 'react-native';
 import { AuthProvider } from '../lib/AuthContext';
-import { ToastProvider } from '../components/ui';
-import { colors, spacing } from '../theme/tokens';
+import { AppIcon, ToastProvider } from '../components/ui';
+import { colors, spacing, radius } from '../theme/tokens';
 
-function SafeBackButton() {
+function SafeBackButton({ color }: { color?: string }) {
   const router = useRouter();
   return (
     <TouchableOpacity
@@ -15,8 +15,9 @@ function SafeBackButton() {
       }}
       style={styles.backBtn}
       accessibilityRole="button"
+      accessibilityLabel="Voltar"
     >
-      <Text style={styles.backText}>← Voltar</Text>
+      <AppIcon name="arrow-back" size={22} color={color || colors.textInverse} />
     </TouchableOpacity>
   );
 }
@@ -32,7 +33,7 @@ export default function RootLayout() {
             headerTintColor: colors.textInverse,
             headerTitleStyle: { fontWeight: '700' },
             contentStyle: { backgroundColor: colors.bg },
-            headerLeft: () => <SafeBackButton />,
+            headerLeft: ({ tintColor }) => <SafeBackButton color={tintColor} />,
           }}
         >
           <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -76,13 +77,12 @@ export default function RootLayout() {
 
 const styles = StyleSheet.create({
   backBtn: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
-    marginRight: spacing.sm,
-  },
-  backText: {
-    color: colors.textInverse,
-    fontSize: 14,
-    fontWeight: '600',
+    width: 38,
+    height: 38,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: spacing.xs,
+    marginRight: spacing.xs,
   },
 });
