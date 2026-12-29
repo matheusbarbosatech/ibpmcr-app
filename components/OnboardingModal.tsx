@@ -1,62 +1,142 @@
 import { useState, useEffect } from 'react';
-import { Modal, View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
+import {
+  Modal,
+  View,
+  Text,
+  Image,
+  TouchableOpacity,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppIcon, Button } from './ui';
 import type { AppIconName } from './ui/AppIcon';
 import { colors, spacing, radius, typography, fonts } from '../theme/tokens';
 
-const STORAGE_KEY = 'ibpmcr_onboarding_v2_seen';
+const STORAGE_KEY = 'ibpmcr_onboarding_v3_5_seen';
 
-const SLIDES: Array<{
-  overline: string;
+interface GuideSlide {
+  badge: string;
   title: string;
   body: string;
   icon: AppIconName;
-  highlights: string[];
-}> = [
+  iconColor: string;
+  iconBg: string;
+  highlights: Array<{ icon: AppIconName; text: string }>;
+  tip?: string;
+}
+
+const SLIDES: GuideSlide[] = [
   {
-    overline: 'BEM-VINDO • IBPM CARVALHO RAMOS',
-    title: 'Uma igreja de coração ardente na palma da mão',
-    body: 'Tudo o que vivemos juntos em Campo Grande — cultos, avisos oficiais, Palavra do Dia e nossa grade semanal — reunido em um só lugar.',
+    badge: 'BEM-VINDO • IBPM CARVALHO RAMOS',
+    title: 'Sua igreja na palma da mão, simples de navegar',
+    body: 'Tudo foi organizado em 5 abas diretas na barra inferior para você encontrar cultos, Bíblia, oração e serviços em poucos segundos.',
     icon: 'flame',
+    iconColor: colors.heartRed,
+    iconBg: '#FDF2F2',
     highlights: [
-      'Domingo 18h (Celebração • LIBRAS) e 09h (EBD)',
-      'Quarta 08h (Jardim de Oração) e 19h30 (Profética)',
-      'Segunda 19h30 — RCA (Reunião de Corações Ardentes)',
+      {
+        icon: 'home',
+        text: 'Início: Destaques da semana, avisos oficiais, devocional e enquetes.',
+      },
+      {
+        icon: 'search',
+        text: 'Lupa de Busca no topo: encontre qualquer culto, louvor ou serviço na hora.',
+      },
+      {
+        icon: 'time-outline',
+        text: 'Domingo 09h (EBD) e 18h (LIBRAS) • Quarta 08h e 19h30 • RCA Segunda 19h30.',
+      },
     ],
   },
   {
-    overline: 'CANTINA EXPRESSA & PIX IDENTIFICADO',
-    title: 'Reserve seu lanche sem fila e contribua com clareza',
-    body: 'Veja o cardápio real da Cantina de Hoje (Combo R$ 8 e Quentinhas), faça sua pré-reserva com senha e contribua no PIX escolhendo o destino.',
-    icon: 'restaurant-outline',
+    badge: 'ABA CULTOS • 508 VÍDEOS @IBPMCR',
+    title: 'Assista ao culto e abra a Bíblia sem sair do vídeo',
+    body: 'Todo o acervo oficial do canal @ibpmcr já está catalogado dentro do app, dividido por Playlists, Temas bíblicos e Anos.',
+    icon: 'play-circle',
+    iconColor: colors.heartRed,
+    iconBg: '#FDF2F2',
     highlights: [
-      'Cardápio do dia com propósito (Infantil, Missões, Jovens)',
-      'PIX com valor exato e taxa zero + senha de retirada',
-      'Dízimo, Oferta, Ação Social, Missões Piauí e Obras',
+      {
+        icon: 'videocam-outline',
+        text: 'Playlists organizadas: Domingos, Quartas, Santa Ceia, Festividades e Conferências.',
+      },
+      {
+        icon: 'book',
+        text: 'Bíblia embaixo do player: leia o capítulo enquanto o pastor prega sem pausar o vídeo.',
+      },
+      {
+        icon: 'document-text-outline',
+        text: 'Caderno de Anotações salvo direto no seu celular para rever depois.',
+      },
     ],
   },
   {
-    overline: 'REFÚGIO SILENCIOSO & CUIDADO PASTORAL',
-    title: 'Você não precisa carregar seu peso sozinho',
-    body: 'Na aba Oração, toque em 1 botão para pedir intercessão anônima sem precisar digitar, agende um Gabinete Pastoral discreto ou leia a Bíblia com fonte ajustável.',
-    icon: 'heart-outline',
+    badge: 'BÍBLIA SAGRADA & LOUVORES 2026',
+    title: '66 livros completos e louvores 100% dentro do app',
+    body: 'Leia a Palavra em ARA ou NTLH (inclusive sem internet nos capítulos principais) e acompanhe as letras dos louvores tocados nos cultos.',
+    icon: 'book',
+    iconColor: colors.navy,
+    iconBg: colors.surfaceAlt,
     highlights: [
-      'Refúgio Silencioso: 1 toque anônimo em sigilo pastoral',
-      'Agendamento discreto de Gabinete com a liderança',
-      'Bíblia Sagrada com A+/A- e cultos com anotações',
+      {
+        icon: 'book-outline',
+        text: 'Bíblia com ajuste de letra (A- / A+), busca rápida e marcação de leitura.',
+      },
+      {
+        icon: 'musical-notes-outline',
+        text: '21 Louvores de 2026 com player embutido e letra limpa — sem sair do app.',
+      },
+      {
+        icon: 'moon-outline',
+        text: 'Modo Telão escuro nos Louvores para acompanhar perfeitamente durante o culto.',
+      },
     ],
   },
   {
-    overline: 'COMUNIDADE, MISSÕES & GOVERNANÇA',
-    title: 'Participe de enquetes, RCAs, Face a Face e Missões',
-    body: 'Vote nas decisões da igreja, encontre uma RCA perto de casa, apoie rifas solidárias, inscreva-se no Café Social/Sopão e conheça os profissionais da nossa casa.',
-    icon: 'people-outline',
+    badge: 'ABA IGREJA • VIDA EM COMUNIDADE',
+    title: 'Oração, RCAs, Cantina, Salinha Kids e muito mais',
+    body: 'Na aba Igreja você abre cada ministério em 1 toque — e ao clicar em Voltar, retorna sempre para a lista sem se perder.',
+    icon: 'grid',
+    iconColor: colors.flameText,
+    iconBg: colors.flameSoft,
     highlights: [
-      'Enquetes oficiais (ex.: 18 Anos da IBPMCR em 2027)',
-      'Trilha digital "Quero me Batizar" para quem trabalha por escala',
-      'Carteirinha digital, aniversariantes e escalas de serviço',
+      {
+        icon: 'heart',
+        text: 'Oração & Refúgio Silencioso: peça intercessão pública ou 100% sigilosa ao pastor.',
+      },
+      {
+        icon: 'fast-food-outline',
+        text: 'Cantina R$ 8 sem fila, Lojinha & Bazar, Check-in da Salinha Kids e Jogos Bíblicos.',
+      },
+      {
+        icon: 'heart-circle-outline',
+        text: 'RCAs nos bairros, Guia de Profissionais da igreja, Missões e Trilha de Batismo.',
+      },
     ],
+  },
+  {
+    badge: 'ABA MEMBRO • CONTRIBUIÇÃO & AJUDA',
+    title: 'Carteirinha, PIX transparente e Guia sempre salvo',
+    body: 'Acesse sua Carteirinha Digital, contribua via PIX escolhendo o destino exato (Dízimo, Oferta, Missões) e consulte suas escalas.',
+    icon: 'person-circle',
+    iconColor: colors.success,
+    iconBg: '#DCFCE7',
+    highlights: [
+      {
+        icon: 'qr-code-outline',
+        text: 'PIX 1-toque oficial da IBPMCR (Bradesco) com QR Code e cópia rápida.',
+      },
+      {
+        icon: 'clipboard-outline',
+        text: 'Escalas de voluntários, sugestões para a equipe e acesso ao Painel Pastoral.',
+      },
+      {
+        icon: 'help-circle-outline',
+        text: 'Precisa rever este tutorial? Abra a aba Membro → "Abrir Guia de Uso do App".',
+      },
+    ],
+    tip: 'Este guia aparece apenas no primeiro acesso, mas fica salvo para sempre na aba Membro.',
   },
 ];
 
@@ -99,54 +179,83 @@ export function OnboardingModal({
 
   const current = SLIDES[step];
   const isLast = step === SLIDES.length - 1;
+  const progressPct = ((step + 1) / SLIDES.length) * 100;
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={concluir}>
       <View style={styles.backdrop}>
         <View style={styles.card}>
+          {/* Topo: Logo + Passo + Pular */}
           <View style={styles.topRow}>
             <View style={styles.brandMini}>
               <Image source={require('../assets/icon.png')} style={styles.logo} />
               <Text style={styles.stepCounter}>
-                Guia Rápido • {step + 1}/{SLIDES.length}
+                Guia de Uso • Passo {step + 1} de {SLIDES.length}
               </Text>
             </View>
-            <TouchableOpacity onPress={concluir} style={styles.skipBtn}>
-              <Text style={styles.skipText}>Pular</Text>
+            <TouchableOpacity onPress={concluir} style={styles.skipBtn} accessibilityRole="button">
+              <Text style={styles.skipText}>{forceVisible ? 'Fechar' : 'Pular'}</Text>
             </TouchableOpacity>
           </View>
 
-          <View style={styles.iconCircle}>
-            <AppIcon name={current.icon} size={28} color={colors.heartRed} />
+          {/* Barra de Progresso Limpa */}
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${progressPct}%` }]} />
           </View>
 
-          <Text style={styles.overline}>{current.overline}</Text>
-          <Text style={styles.title}>{current.title}</Text>
-          <Text style={styles.body}>{current.body}</Text>
-
-          <View style={styles.highlightsBox}>
-            {current.highlights.map((h) => (
-              <View key={h} style={styles.hlRow}>
-                <AppIcon name="checkmark-circle" size={16} color={colors.flameGold} />
-                <Text style={styles.hlText}>{h}</Text>
+          {/* Conteúdo Rolável para funcionar em qualquer tamanho de tela */}
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollBody}
+          >
+            <View style={styles.heroHeaderRow}>
+              <View style={[styles.iconCircle, { backgroundColor: current.iconBg }]}>
+                <AppIcon name={current.icon} size={26} color={current.iconColor} />
               </View>
-            ))}
-          </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.overline}>{current.badge}</Text>
+              </View>
+            </View>
 
+            <Text style={styles.title}>{current.title}</Text>
+            <Text style={styles.body}>{current.body}</Text>
+
+            <View style={styles.highlightsBox}>
+              {current.highlights.map((h) => (
+                <View key={h.text} style={styles.hlRow}>
+                  <View style={styles.hlIconBadge}>
+                    <AppIcon name={h.icon} size={15} color={colors.heartRed} />
+                  </View>
+                  <Text style={styles.hlText}>{h.text}</Text>
+                </View>
+              ))}
+            </View>
+
+            {current.tip ? (
+              <View style={styles.tipBox}>
+                <AppIcon name="information-circle" size={16} color={colors.flameText} />
+                <Text style={styles.tipText}>{current.tip}</Text>
+              </View>
+            ) : null}
+          </ScrollView>
+
+          {/* Indicadores clicáveis */}
           <View style={styles.dotsRow}>
             {SLIDES.map((_, i) => (
               <TouchableOpacity
                 key={i}
                 onPress={() => setStep(i)}
                 style={[styles.dot, i === step && styles.dotActive]}
+                accessibilityLabel={`Ir para passo ${i + 1}`}
               />
             ))}
           </View>
 
+          {/* Botões de Navegação */}
           <View style={styles.actionsRow}>
             {step > 0 ? (
               <Button
-                label="Voltar"
+                label="Anterior"
                 variant="outline"
                 onPress={() => setStep((s) => Math.max(0, s - 1))}
               />
@@ -171,18 +280,19 @@ export function OnboardingModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(20, 17, 15, 0.78)',
+    backgroundColor: 'rgba(15, 13, 12, 0.80)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: spacing.lg,
+    padding: spacing.md,
   },
   card: {
     width: '100%',
     maxWidth: 440,
+    maxHeight: '90%',
     backgroundColor: colors.surface,
     borderRadius: radius.xl,
-    padding: spacing.xl,
-    gap: spacing.md,
+    padding: spacing.lg,
+    gap: spacing.sm,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -203,49 +313,71 @@ const styles = StyleSheet.create({
   },
   stepCounter: {
     fontSize: 12,
-    fontWeight: '700',
-    color: colors.textMuted,
+    fontWeight: '800',
+    color: colors.textSecondary,
   },
   skipBtn: {
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceAlt,
   },
   skipText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: colors.textSecondary,
   },
+  progressTrack: {
+    height: 4,
+    borderRadius: 99,
+    backgroundColor: colors.border,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 99,
+    backgroundColor: colors.heartRed,
+  },
+  scrollBody: {
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  heroHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   iconCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: '#FDF2F2',
+    width: 50,
+    height: 50,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#F6D3D3',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: spacing.xs,
   },
   overline: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '800',
-    letterSpacing: 1.1,
+    letterSpacing: 1,
     color: colors.flameText,
   },
   title: {
     fontFamily: fonts.serif,
-    fontSize: 25,
-    lineHeight: 30,
+    fontSize: 23,
+    lineHeight: 28,
     fontWeight: '700',
     color: colors.textPrimary,
   },
   body: {
     ...typography.body,
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.textSecondary,
   },
   highlightsBox: {
     backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.md,
     gap: spacing.sm,
     borderWidth: 1,
@@ -256,6 +388,17 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: spacing.sm,
   },
+  hlIconBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
   hlText: {
     flex: 1,
     fontSize: 13,
@@ -263,10 +406,28 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.textPrimary,
   },
+  tipBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    backgroundColor: colors.flameSoft,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: '#EBD3A7',
+  },
+  tipText: {
+    flex: 1,
+    fontSize: 11.5,
+    lineHeight: 16,
+    fontWeight: '700',
+    color: colors.flameText,
+  },
   dotsRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 8,
+    gap: 7,
     marginVertical: 2,
   },
   dot: {
@@ -282,6 +443,5 @@ const styles = StyleSheet.create({
   actionsRow: {
     flexDirection: 'row',
     gap: spacing.sm,
-    marginTop: spacing.xs,
   },
 });

@@ -149,8 +149,8 @@ export default function TabLayout() {
         options={{
           title: 'Bíblia',
           headerTitle: 'Bíblia Sagrada',
-          tabBarIcon: ({ color }) => (
-            <AppIcon name="book-outline" size={22} color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <AppIcon name={focused ? 'book' : 'book-outline'} size={22} color={color} />
           ),
         }}
       />
@@ -160,7 +160,7 @@ export default function TabLayout() {
           title: 'Igreja',
           headerTitle: 'Vida da Igreja',
           tabBarIcon: ({ color, focused }) => (
-            <AppIcon name={focused ? 'people' : 'people-outline'} size={22} color={color} />
+            <AppIcon name={focused ? 'grid' : 'grid-outline'} size={22} color={color} />
           ),
         }}
       />

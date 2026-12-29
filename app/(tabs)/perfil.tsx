@@ -573,15 +573,18 @@ export default function PerfilScreen() {
         />
       </Card>
 
-      {/* AJUDA, TOUR DE ONBOARDING, LGPD & EXCLUSÃO DE CONTA (OBRIGATÓRIO NAS LOJAS) */}
+      {/* AJUDA, GUIA DE USO, LGPD & EXCLUSÃO DE CONTA (OBRIGATÓRIO NAS LOJAS) */}
       <Card>
-        <Badge label="Ajuda, Privacidade & LGPD" tone="blue" />
-        <Text style={styles.cardTitle}>Sobre o App IBPMCR v2.0</Text>
+        <Badge label="Guia de Uso, Privacidade & LGPD" tone="blue" />
+        <Text style={styles.cardTitle}>Guia do App &amp; Configurações (v3.5)</Text>
+        <Text style={styles.cardSub}>
+          Reabra o passo a passo completo do aplicativo sempre que quiser mostrar para novos irmãos ou relembrar onde fica cada função.
+        </Text>
         <View style={{ gap: spacing.sm }}>
           <Button
-            label="Ver Guia de Onboarding (Tour do App)"
+            label="Abrir Guia de Uso do App (Passo a Passo)"
             icon="help-circle-outline"
-            variant="outline"
+            variant="primary"
             onPress={() => setShowOnboarding(true)}
           />
           <Button

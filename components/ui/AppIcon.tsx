@@ -74,7 +74,18 @@ export type AppIconName =
   | 'videocam-outline'
   | 'bulb-outline'
   | 'volume-high-outline'
-  | 'bag-handle-outline';
+  | 'bag-handle-outline'
+  | 'book'
+  | 'grid'
+  | 'grid-outline'
+  | 'water-outline'
+  | 'earth-outline'
+  | 'storefront-outline'
+  | 'fast-food-outline'
+  | 'compass'
+  | 'compass-outline'
+  | 'heart-circle'
+  | 'heart-circle-outline';
 
 type SvgSpec = {
   filled?: boolean;
@@ -479,6 +490,82 @@ const SVG_ICONS: Record<AppIconName, SvgSpec> = {
       'M6 8h12l1 12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L6 8z',
       'M9 8V6a3 3 0 0 1 6 0v2',
     ],
+  },
+  book: {
+    filled: true,
+    paths: [
+      'M2 5.5A2.5 2.5 0 0 1 4.5 3H9a3.5 3.5 0 0 1 3 1.7A3.5 3.5 0 0 1 15 3h4.5A2.5 2.5 0 0 1 22 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15a2.5 2.5 0 0 0-2.1 1.15.95.95 0 0 1-1.8 0A2.5 2.5 0 0 0 9 20H3.5A1.5 1.5 0 0 1 2 18.5v-13z',
+    ],
+  },
+  grid: {
+    filled: true,
+    paths: [
+      'M3 5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5z',
+      'M13 5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V5z',
+      'M3 15a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4z',
+      'M13 15a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4z',
+    ],
+  },
+  'grid-outline': {
+    paths: [
+      'M4 5.5A1.5 1.5 0 0 1 5.5 4h3A1.5 1.5 0 0 1 10 5.5v3A1.5 1.5 0 0 1 8.5 10h-3A1.5 1.5 0 0 1 4 8.5v-3z',
+      'M14 5.5A1.5 1.5 0 0 1 15.5 4h3A1.5 1.5 0 0 1 20 5.5v3a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 14 8.5v-3z',
+      'M4 15.5A1.5 1.5 0 0 1 5.5 14h3a1.5 1.5 0 0 1 1.5 1.5v3A1.5 1.5 0 0 1 8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3z',
+      'M14 15.5a1.5 1.5 0 0 1 1.5-1.5h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5h-3a1.5 1.5 0 0 1-1.5-1.5v-3z',
+    ],
+  },
+  'water-outline': {
+    paths: [
+      'M12 2.7C12 2.7 5.5 9.6 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 9.6 12 2.7 12 2.7z',
+      'M9.5 15a2.8 2.8 0 0 0 2.5 2.5',
+    ],
+  },
+  'earth-outline': {
+    paths: [
+      'M3.5 9h17',
+      'M3.5 15h17',
+      'M12 2.5c2.6 2.8 4 6.1 4 9.5s-1.4 6.7-4 9.5c-2.6-2.8-4-6.1-4-9.5s1.4-6.7 4-9.5z',
+    ],
+    circles: [{ cx: 12, cy: 12, r: 9.5 }],
+  },
+  'storefront-outline': {
+    paths: [
+      'M3 9l1.5-5h15L21 9',
+      'M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0',
+      'M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8',
+      'M10 21v-5a2 2 0 0 1 4 0v5',
+    ],
+  },
+  'fast-food-outline': {
+    paths: [
+      'M4 13a6 6 0 0 1 12 0H4z',
+      'M3 16h14',
+      'M4 19h12a1 1 0 0 0 1-1v-2H3v2a1 1 0 0 0 1 1z',
+      'M17 7h4l-1 12h-2',
+      'M19 4v3',
+    ],
+  },
+  compass: {
+    filled: true,
+    paths: [
+      'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm3.6 6.4l-1.9 5.3-5.3 1.9 1.9-5.3 5.3-1.9z',
+    ],
+  },
+  'compass-outline': {
+    paths: ['M16.2 7.8l-2.1 6.3-6.3 2.1 2.1-6.3 6.3-2.1z'],
+    circles: [{ cx: 12, cy: 12, r: 9.5 }],
+  },
+  'heart-circle': {
+    filled: true,
+    paths: [
+      'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 15.2l-1-.9C7.6 13.4 6 11.9 6 9.8 6 8.2 7.2 7 8.8 7c1 0 2 .5 2.6 1.3h1.2C13.2 7.5 14.2 7 15.2 7 16.8 7 18 8.2 18 9.8c0 2.1-1.6 3.6-5 6.5l-1 .9z',
+    ],
+  },
+  'heart-circle-outline': {
+    paths: [
+      'M12 16.4l-.7-.6C8.4 13.3 7 11.9 7 10.1A2.4 2.4 0 0 1 9.4 7.7c.9 0 1.9.5 2.6 1.3.7-.8 1.7-1.3 2.6-1.3A2.4 2.4 0 0 1 17 10.1c0 1.8-1.4 3.2-4.3 5.7l-.7.6z',
+    ],
+    circles: [{ cx: 12, cy: 12, r: 9.5 }],
   },
 };
 
