@@ -1,156 +1,402 @@
-import { useState, useEffect, useCallback } from 'react';
-import { View, Text, TouchableOpacity, Linking, StyleSheet } from 'react-native';
-import { AppIcon, ScreenContainer, Card, SkeletonCard, ErrorState } from '../components/ui';
-import { colors, spacing, radius, typography, fonts } from '../theme/tokens';
-
-interface PassagemRapida {
-  label: string;
-  query: string;
-  titulo: string;
-}
-
-const PASSAGENS_RAPIDAS: PassagemRapida[] = [
-  { label: 'Salmos 23', query: 'Salmos+23', titulo: 'Salmos 23' },
-  { label: 'Salmos 91', query: 'Salmos+91', titulo: 'Salmos 91' },
-  { label: 'João 3', query: 'Joao+3', titulo: 'João 3' },
-  { label: 'Romanos 8', query: 'Romanos+8', titulo: 'Romanos 8' },
-  { label: '1 Coríntios 13', query: '1+Corintios+13', titulo: '1 Coríntios 13' },
-  { label: 'Filipenses 4', query: 'Filipenses+4', titulo: 'Filipenses 4' },
-  { label: 'Lucas 24:28-35', query: 'Lucas+24:28-35', titulo: 'Lucas 24:28-35' },
-];
-
-interface VersiculoApi {
-  verse: number;
-  text: string;
-}
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  Linking,
+  StyleSheet,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
+import {
+  BIBLE_BOOKS,
+  BibleBook,
+  BibleTranslation,
+  BibleVerse,
+  QUICK_PASSAGES,
+  fetchBibleChapter,
+} from '../lib/bibleData';
+import {
+  AppIcon,
+  ScreenContainer,
+  Card,
+  Badge,
+  Button,
+  AppModal,
+  SkeletonCard,
+  ErrorState,
+  useToast,
+} from '../components/ui';
+import { colors, spacing, radius, fonts } from '../theme/tokens';
 
 export default function BibliaScreen() {
-  const [selecionada, setSelecionada] = useState<PassagemRapida>(PASSAGENS_RAPIDAS[0]);
-  const [versiculos, setVersiculos] = useState<VersiculoApi[]>([]);
+  const router = useRouter();
+  const { showToast } = useToast();
+
+  const [bookId, setBookId] = useState<number>(19); // Salmos
+  const [chapter, setChapter] = useState<number>(23); // Cap. 23
+  const [translation, setTranslation] = useState<BibleTranslation>('ARA');
+
+  const [versiculos, setVersiculos] = useState<BibleVerse[]>([]);
+  const [isOffline, setIsOffline] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [fontSize, setFontSize] = useState(17);
 
-  const carregarPassagem = useCallback(async (passagem: PassagemRapida) => {
+  // Modal seletor completo de Livros (66) e Capítulos
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerStep, setPickerStep] = useState<'livro' | 'capitulo'>('livro');
+  const [pickerTestament, setPickerTestament] = useState<'AT' | 'NT'>('NT');
+  const [buscaLivro, setBuscaLivro] = useState('');
+  const [tempBook, setTempBook] = useState<BibleBook>(BIBLE_BOOKS[18]);
+
+  const currentBook = useMemo(
+    () => BIBLE_BOOKS.find((b) => b.id === bookId) || BIBLE_BOOKS[18],
+    [bookId]
+  );
+
+  const carregar = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(
-        `https://bible-api.com/${passagem.query}?translation=almeida`
-      );
-      if (!res.ok) throw new Error('Não foi possível carregar o capítulo agora.');
-      const json = await res.json();
-      if (Array.isArray(json.verses) && json.verses.length > 0) {
-        setVersiculos(
-          json.verses.map((v: any) => ({
-            verse: v.verse,
-            text: String(v.text || '').replace(/\s+/g, ' ').trim(),
-          }))
-        );
-      } else {
-        throw new Error('Passagem não encontrada.');
-      }
+      const res = await fetchBibleChapter(bookId, chapter, translation);
+      setVersiculos(res.verses);
+      setIsOffline(res.offline);
     } catch (e: any) {
-      setError(e?.message || 'Verifique sua conexão com a internet.');
+      setError(e?.message || 'Erro ao carregar capítulo.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [bookId, chapter, translation]);
 
   useEffect(() => {
-    carregarPassagem(selecionada);
-  }, [selecionada, carregarPassagem]);
+    carregar();
+  }, [carregar]);
+
+  const livrosFiltrados = useMemo(() => {
+    const q = buscaLivro.trim().toLowerCase();
+    if (q) {
+      return BIBLE_BOOKS.filter(
+        (b) => b.nome.toLowerCase().includes(q) || b.abrev.toLowerCase().includes(q)
+      );
+    }
+    return BIBLE_BOOKS.filter((b) => b.testamento === pickerTestament);
+  }, [buscaLivro, pickerTestament]);
+
+  function abrirSeletor() {
+    setTempBook(currentBook);
+    setPickerTestament(currentBook.testamento);
+    setPickerStep('livro');
+    setBuscaLivro('');
+    setPickerOpen(true);
+  }
+
+  function irCapituloAnterior() {
+    if (chapter > 1) {
+      setChapter(chapter - 1);
+    } else if (bookId > 1) {
+      const prev = BIBLE_BOOKS.find((b) => b.id === bookId - 1);
+      if (prev) {
+        setBookId(prev.id);
+        setChapter(prev.capitulos);
+      }
+    }
+  }
+
+  function irProximoCapitulo() {
+    if (chapter < currentBook.capitulos) {
+      setChapter(chapter + 1);
+    } else if (bookId < 66) {
+      setBookId(bookId + 1);
+      setChapter(1);
+    }
+  }
+
+  async function copiarVersiculo(v: BibleVerse) {
+    const txt = `"${v.text}" — ${currentBook.nome} ${chapter}:${v.verse} (${translation})`;
+    try {
+      await Clipboard.setStringAsync(txt);
+    } catch {}
+    showToast(`${currentBook.abrev} ${chapter}:${v.verse} copiado!`, 'success');
+  }
 
   function compartilharCapitulo() {
     const resumo = versiculos
-      .slice(0, 4)
+      .slice(0, 5)
       .map((v) => `${v.verse}. ${v.text}`)
       .join('\n');
-    const msg = `📖 *${selecionada.titulo} (Almeida) — IBPM Carvalho Ramos*\n\n${resumo}\n\nLeia completo no app da igreja!`;
+    const msg = `📖 *${currentBook.nome} ${chapter} (${translation}) — IBPM Carvalho Ramos*\n\n${resumo}\n\nLeia a Bíblia completa no app da IBPMCR!`;
     Linking.openURL(`https://wa.me/?text=${encodeURIComponent(msg)}`);
   }
 
   return (
     <ScreenContainer>
-      {/* BARRA DE LEITURA + CONTROLE DE FONTE A- / A+ */}
+      {/* ATALHOS LIMPOS DO MOMENTO DA PALAVRA (BÍBLIA · DEVOCIONAL · LOUVORES) */}
+      <View style={styles.topLinksRow}>
+        <TouchableOpacity
+          onPress={() => router.push('/devocional')}
+          style={styles.topLinkPill}
+          accessibilityRole="button"
+        >
+          <AppIcon name="sparkles-outline" size={15} color={colors.flameText} />
+          <Text style={styles.topLinkText}>Devocional 3 min</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => router.push('/louvor')}
+          style={[styles.topLinkPill, { backgroundColor: colors.heartRedSoft, borderColor: '#E5B9B9' }]}
+          accessibilityRole="button"
+        >
+          <AppIcon name="musical-notes-outline" size={15} color={colors.heartRed} />
+          <Text style={[styles.topLinkText, { color: colors.heartRed }]}>Louvores 2026</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* CABEÇALHO DA BÍBLIA: LIVRO + CAPÍTULO + TRADUÇÃO (ARA/NTLH) + A-/A+ */}
       <View style={styles.headerCard}>
         <View style={styles.rowBetween}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.overline}>BÍBLIA SAGRADA • ALMEIDA</Text>
-            <Text style={styles.chapterTitle}>{selecionada.titulo}</Text>
-          </View>
+          <TouchableOpacity onPress={abrirSeletor} style={styles.bookPickerBtn} accessibilityRole="button">
+            <View>
+              <Text style={styles.overline}>
+                BÍBLIA SAGRADA • {translation} {isOffline ? '• OFFLINE' : ''}
+              </Text>
+              <View style={styles.titleRow}>
+                <Text style={styles.chapterTitle}>
+                  {currentBook.nome} {chapter}
+                </Text>
+                <AppIcon name="arrow-forward" size={16} color={colors.flameGold} />
+              </View>
+            </View>
+          </TouchableOpacity>
 
-          <View style={styles.fontControls}>
-            <TouchableOpacity
-              onPress={() => setFontSize((s) => Math.max(14, s - 2))}
-              style={styles.fontBtn}
-              accessibilityLabel="Diminuir tamanho da letra"
-            >
-              <Text style={styles.fontBtnText}>A-</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setFontSize((s) => Math.min(26, s + 2))}
-              style={styles.fontBtn}
-              accessibilityLabel="Aumentar tamanho da letra"
-            >
-              <Text style={styles.fontBtnText}>A+</Text>
-            </TouchableOpacity>
+          <View style={styles.controlsCol}>
+            <View style={styles.fontControls}>
+              <TouchableOpacity
+                onPress={() => setTranslation((t) => (t === 'ARA' ? 'NTLH' : 'ARA'))}
+                style={styles.trBtn}
+                accessibilityLabel="Alternar tradução ARA / NTLH"
+              >
+                <Text style={styles.trBtnText}>{translation}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setFontSize((s) => Math.max(14, s - 2))}
+                style={styles.fontBtn}
+                accessibilityLabel="Diminuir fonte"
+              >
+                <Text style={styles.fontBtnText}>A-</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setFontSize((s) => Math.min(26, s + 2))}
+                style={styles.fontBtn}
+                accessibilityLabel="Aumentar fonte"
+              >
+                <Text style={styles.fontBtnText}>A+</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
 
-        <View style={styles.chipsRow}>
-          {PASSAGENS_RAPIDAS.map((p) => {
-            const active = p.query === selecionada.query;
+        <Button
+          label="Escolher Livro ou Capítulo (66 Livros)"
+          icon="book-outline"
+          variant="white"
+          onPress={abrirSeletor}
+        />
+
+        {/* PASSAGENS RÁPIDAS EM 1 LINHA DESLIZÁVEL */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
+          {QUICK_PASSAGES.map((p) => {
+            const active = p.bookId === bookId && p.chapter === chapter;
             return (
               <TouchableOpacity
-                key={p.query}
-                onPress={() => setSelecionada(p)}
+                key={p.label}
+                onPress={() => {
+                  setBookId(p.bookId);
+                  setChapter(p.chapter);
+                }}
                 style={[styles.chip, active && styles.chipActive]}
               >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                  {p.label}
-                </Text>
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{p.label}</Text>
               </TouchableOpacity>
             );
           })}
-        </View>
+        </ScrollView>
       </View>
 
+      {/* TEXTO BÍBLICO */}
       {loading ? (
-        <SkeletonCard lines={6} />
+        <SkeletonCard lines={8} />
       ) : error ? (
-        <ErrorState message={error} onRetry={() => carregarPassagem(selecionada)} />
+        <ErrorState message={error} onRetry={carregar} />
       ) : (
         <Card style={styles.readingCard}>
           <View style={styles.rowBetween}>
-            <Text style={styles.readingHeading}>{selecionada.titulo}</Text>
+            <View>
+              <Text style={styles.readingHeading}>
+                {currentBook.nome} {chapter}
+              </Text>
+              <Text style={styles.tapHint}>Toque em qualquer versículo para copiar</Text>
+            </View>
             <TouchableOpacity onPress={compartilharCapitulo} style={styles.shareBtn}>
               <AppIcon name="share-social-outline" size={16} color={colors.heartRed} />
-              <Text style={styles.shareText}>Compartilhar</Text>
+              <Text style={styles.shareText}>WhatsApp</Text>
             </TouchableOpacity>
           </View>
 
           <View style={styles.versesWrap}>
             {versiculos.map((v) => (
-              <Text
+              <TouchableOpacity
                 key={v.verse}
-                style={[
-                  styles.verseText,
-                  { fontSize, lineHeight: Math.round(fontSize * 1.6) },
-                ]}
+                activeOpacity={0.7}
+                onPress={() => copiarVersiculo(v)}
               >
-                <Text style={styles.verseNum}>{v.verse} </Text>
-                {v.text}
-              </Text>
+                <Text
+                  style={[
+                    styles.verseText,
+                    { fontSize, lineHeight: Math.round(fontSize * 1.62) },
+                  ]}
+                >
+                  <Text style={styles.verseNum}>{v.verse} </Text>
+                  {v.text}
+                </Text>
+              </TouchableOpacity>
             ))}
+          </View>
+
+          {/* NAVEGAÇÃO CAPÍTULO ANTERIOR / PRÓXIMO */}
+          <View style={styles.navChaptersRow}>
+            <Button
+              label="← Anterior"
+              variant="outline"
+              onPress={irCapituloAnterior}
+              disabled={bookId === 1 && chapter === 1}
+              style={{ flex: 1 }}
+            />
+            <Button
+              label="Próximo →"
+              variant="navy"
+              onPress={irProximoCapitulo}
+              disabled={bookId === 66 && chapter === currentBook.capitulos}
+              style={{ flex: 1 }}
+            />
           </View>
         </Card>
       )}
+
+      {/* MODAL SELETOR DE TODOS OS 66 LIVROS E CAPÍTULOS */}
+      <AppModal
+        visible={pickerOpen}
+        title={pickerStep === 'livro' ? 'Escolher Livro da Bíblia' : `${tempBook.nome} — Escolha o Capítulo`}
+        onClose={() => setPickerOpen(false)}
+      >
+        {pickerStep === 'livro' ? (
+          <View style={{ gap: spacing.sm }}>
+            <TextInput
+              style={styles.modalInput}
+              placeholder="Buscar livro (Ex: Salmos, João, Atos...)"
+              placeholderTextColor={colors.textMuted}
+              value={buscaLivro}
+              onChangeText={setBuscaLivro}
+            />
+            {!buscaLivro.trim() ? (
+              <View style={styles.testamentRow}>
+                {(['AT', 'NT'] as const).map((t) => {
+                  const active = pickerTestament === t;
+                  return (
+                    <TouchableOpacity
+                      key={t}
+                      onPress={() => setPickerTestament(t)}
+                      style={[styles.testamentBtn, active && styles.testamentBtnActive]}
+                    >
+                      <Text style={[styles.testamentText, active && { color: '#FFF' }]}>
+                        {t === 'AT' ? 'Antigo Testamento (39)' : 'Novo Testamento (27)'}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ) : null}
+
+            <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={styles.booksGrid}>
+              {livrosFiltrados.map((b) => (
+                <TouchableOpacity
+                  key={b.id}
+                  onPress={() => {
+                    setTempBook(b);
+                    if (b.capitulos === 1) {
+                      setBookId(b.id);
+                      setChapter(1);
+                      setPickerOpen(false);
+                    } else {
+                      setPickerStep('capitulo');
+                    }
+                  }}
+                  style={[styles.bookCell, b.id === bookId && styles.bookCellActive]}
+                >
+                  <Text style={[styles.bookCellText, b.id === bookId && { color: '#FFF' }]} numberOfLines={1}>
+                    {b.nome}
+                  </Text>
+                  <Text style={[styles.bookCellSub, b.id === bookId && { color: '#FDE68A' }]}>
+                    {b.capitulos} cap.
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        ) : (
+          <View style={{ gap: spacing.md }}>
+            <TouchableOpacity onPress={() => setPickerStep('livro')}>
+              <Text style={styles.backToBooks}>← Trocar de livro</Text>
+            </TouchableOpacity>
+            <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={styles.chaptersGrid}>
+              {Array.from({ length: tempBook.capitulos }, (_, i) => i + 1).map((num) => {
+                const isCurr = tempBook.id === bookId && num === chapter;
+                return (
+                  <TouchableOpacity
+                    key={num}
+                    onPress={() => {
+                      setBookId(tempBook.id);
+                      setChapter(num);
+                      setPickerOpen(false);
+                    }}
+                    style={[styles.capCell, isCurr && styles.capCellActive]}
+                  >
+                    <Text style={[styles.capCellText, isCurr && { color: '#FFF' }]}>{num}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        )}
+      </AppModal>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
+  topLinksRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  topLinkPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.flameSoft,
+    borderWidth: 1,
+    borderColor: '#E6D6B8',
+    borderRadius: radius.full,
+    paddingVertical: 9,
+    paddingHorizontal: spacing.md,
+  },
+  topLinkText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: colors.flameText,
+  },
   headerCard: {
     backgroundColor: colors.navyDark,
     borderRadius: radius.xl,
@@ -163,73 +409,87 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
+  bookPickerBtn: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   overline: {
     fontFamily: fonts.sans,
     fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.1,
+    fontWeight: '800',
+    letterSpacing: 1,
     color: colors.flameGold,
   },
   chapterTitle: {
     fontFamily: fonts.serif,
-    fontSize: 28,
-    lineHeight: 34,
-    fontWeight: '600',
+    fontSize: 25,
+    lineHeight: 30,
+    fontWeight: '700',
     color: colors.textInverse,
   },
+  controlsCol: { alignItems: 'flex-end' },
   fontControls: {
     flexDirection: 'row',
-    gap: spacing.xs,
+    gap: 5,
   },
+  trBtn: {
+    backgroundColor: colors.heartRed,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: radius.md,
+  },
+  trBtnText: { color: '#FFF', fontSize: 11.5, fontWeight: '800' },
   fontBtn: {
     backgroundColor: 'rgba(255,255,255,0.12)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
     borderRadius: radius.md,
   },
   fontBtnText: {
     color: colors.textInverse,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
   chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
+    gap: 6,
+    paddingVertical: 2,
   },
   chip: {
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: radius.full,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: 'rgba(255,255,255,0.09)',
   },
   chipActive: {
     backgroundColor: colors.heartRed,
   },
   chipText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: colors.textInverseSoft,
   },
   chipTextActive: {
     color: colors.textInverse,
   },
   readingCard: {
-    padding: spacing.xl,
-    gap: spacing.lg,
+    padding: spacing.lg,
+    gap: spacing.md,
   },
   readingHeading: {
     fontFamily: fonts.serif,
-    fontSize: 24,
-    fontWeight: '600',
+    fontSize: 23,
+    fontWeight: '700',
     color: colors.textPrimary,
   },
+  tapHint: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
   shareBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+    backgroundColor: colors.heartRedSoft,
   },
   shareText: {
     fontSize: 12,
@@ -246,7 +506,63 @@ const styles = StyleSheet.create({
   verseNum: {
     fontFamily: fonts.sans,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
     color: colors.heartRed,
   },
+  navChaptersRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  modalInput: {
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: colors.textPrimary,
+  },
+  testamentRow: { flexDirection: 'row', gap: 6 },
+  testamentBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+  },
+  testamentBtnActive: { backgroundColor: colors.navy, borderColor: colors.navy },
+  testamentText: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },
+  booksGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingBottom: 8 },
+  bookCell: {
+    width: '48.5%',
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+  },
+  bookCellActive: { backgroundColor: colors.heartRed, borderColor: colors.heartRed },
+  bookCellText: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+  bookCellSub: { fontSize: 10.5, color: colors.textMuted, marginTop: 2 },
+  backToBooks: { fontSize: 13, fontWeight: '700', color: colors.heartRed },
+  chaptersGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 8 },
+  capCell: {
+    width: 48,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  capCellActive: { backgroundColor: colors.heartRed, borderColor: colors.heartRed },
+  capCellText: { fontSize: 14, fontWeight: '800', color: colors.textPrimary },
 });

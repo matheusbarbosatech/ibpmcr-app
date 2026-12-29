@@ -133,8 +133,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="videos"
         options={{
-          title: 'Play',
-          headerTitle: 'IBPMCR Play • Vídeos',
+          title: 'Cultos',
+          headerTitle: 'Cultos • @ibpmcr',
           tabBarIcon: ({ color, focused }) => (
             <AppIcon
               name={focused ? 'play-circle' : 'play-circle-outline'}
@@ -145,24 +145,20 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="jogos"
+        name="biblia-hub"
         options={{
-          title: 'Jogos',
-          headerTitle: 'IBPMCR Jogos • Bíblia',
-          tabBarIcon: ({ color, focused }) => (
-            <AppIcon
-              name={focused ? 'game-controller' : 'game-controller-outline'}
-              size={22}
-              color={color}
-            />
+          title: 'Bíblia',
+          headerTitle: 'Bíblia Sagrada',
+          tabBarIcon: ({ color }) => (
+            <AppIcon name="book-outline" size={22} color={color} />
           ),
         }}
       />
       <Tabs.Screen
         name="comunidade-hub"
         options={{
-          title: 'Comunhão',
-          headerTitle: 'Comunidade IBPMCR',
+          title: 'Igreja',
+          headerTitle: 'Vida da Igreja',
           tabBarIcon: ({ color, focused }) => (
             <AppIcon name={focused ? 'people' : 'people-outline'} size={22} color={color} />
           ),
@@ -182,7 +178,8 @@ export default function TabLayout() {
           ),
         }}
       />
-      {/* Rotas legadas preservadas acessíveis via link/push sem poluir a barra de 5 abas */}
+      {/* Rotas secundárias acessíveis via menu "Igreja" / links sem poluir as 5 abas principais */}
+      <Tabs.Screen name="jogos" options={{ href: null, headerTitle: 'Jogos Bíblicos & Salinha Kids' }} />
       <Tabs.Screen name="agenda" options={{ href: null, headerTitle: 'Agenda & Eventos' }} />
       <Tabs.Screen name="oracao" options={{ href: null, headerTitle: 'Mural de Oração' }} />
       <Tabs.Screen name="celulas" options={{ href: null, headerTitle: 'RCA — Corações Ardentes' }} />

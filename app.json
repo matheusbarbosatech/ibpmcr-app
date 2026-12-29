@@ -2,7 +2,7 @@
   "expo": {
     "name": "IBPM Carvalho Ramos",
     "slug": "ibpm-carvalho-ramos",
-    "version": "3.3.0",
+    "version": "3.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "ibpmcr",
@@ -26,7 +26,7 @@
     ],
     "android": {
       "package": "br.org.ibpmcr.app",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"

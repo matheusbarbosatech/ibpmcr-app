@@ -30,10 +30,10 @@ import {
 } from '../../components/ui';
 import { colors, spacing, radius, typography, fonts } from '../../theme/tokens';
 
-const HERO_IMG_COMUNHAO = require('../../assets/hero/slide_comunhao.jpg');
-const HERO_IMG_CULTO = require('../../assets/hero/slide_culto.jpg');
-const HERO_IMG_LOUVOR = require('../../assets/hero/slide_louvor.jpg');
-const HERO_IMG_TEMPLO = require('../../assets/hero/slide_templo.jpg');
+const HERO_IMG_CULTO = require('../../assets/hero/hero_culto.jpg');
+const HERO_IMG_CANTINA = require('../../assets/hero/hero_cantina.jpg');
+const HERO_IMG_FACE = require('../../assets/hero/hero_face_a_face.jpg');
+const HERO_IMG_LOJINHA = require('../../assets/hero/hero_lojinha.jpg');
 
 type FeedFilter = 'destaques' | 'avisos' | 'devocional' | 'enquete' | 'horarios';
 
@@ -85,10 +85,10 @@ const QUICK_SHORTCUTS: Array<{
   route: string;
 }> = [
   { id: 'modo-culto', label: 'Modo Culto', icon: 'flame', color: colors.heartRed, route: '/modo-culto' },
+  { id: 'oracao', label: 'Oração', icon: 'heart', color: colors.heartRed, route: '/oracao' },
   { id: 'cantina', label: 'Cantina', icon: 'restaurant-outline', color: colors.heartRed, route: '/cantina' },
   { id: 'loja', label: 'Lojinha', icon: 'bag-handle-outline', color: colors.navy, route: '/loja' },
   { id: 'kids', label: 'Kids', icon: 'shield-checkmark-outline', color: colors.success, route: '/checkin-kids' },
-  { id: 'biblia', label: 'Bíblia', icon: 'book-outline', color: colors.navy, route: '/biblia' },
   { id: 'louvor', label: 'Louvor', icon: 'musical-notes-outline', color: colors.flameText, route: '/louvor' },
   { id: 'sou-novo', label: 'Sou Novo', icon: 'hand-left', color: colors.heartRed, route: '/sou-novo' },
   { id: 'escalas', label: 'Escalas', icon: 'clipboard-outline', color: colors.flameText, route: '/escalas' },
@@ -189,7 +189,7 @@ export default function InicioScreen() {
   const cantinaDepto = cfg?.cantina_departamento || 'Departamento Infantil';
   const totalVotos = contagemVotos.reduce((a, b) => a + b, 0) || 1;
 
-  // BLOCO 1 — Slides fotográficos reais da IBPMCR (estilo PIB Curitiba: 1 destaque por vez!)
+  // BLOCO 1 — Slides fotográficos temáticos coerentes com cada assunto (estilo PIB Curitiba)
   const slides = useMemo<HeroSlide[]>(() => {
     const list: HeroSlide[] = [
       {
@@ -200,7 +200,7 @@ export default function InicioScreen() {
         cta: cfg?.culto_ao_vivo ? 'ASSISTIR AO VIVO' : 'ASSISTA AGORA',
         ctaIcon: 'play-circle',
         route: '/videos',
-        image: HERO_IMG_COMUNHAO,
+        image: HERO_IMG_CULTO,
         isLive: !!cfg?.culto_ao_vivo,
       },
     ];
@@ -214,7 +214,7 @@ export default function InicioScreen() {
         cta: 'VER CARDÁPIO',
         ctaIcon: 'restaurant-outline',
         route: '/cantina',
-        image: HERO_IMG_CULTO,
+        image: HERO_IMG_CANTINA,
       });
     }
 
@@ -227,7 +227,7 @@ export default function InicioScreen() {
         cta: 'ACESSAR ENCONTRO',
         ctaIcon: 'arrow-forward',
         route: '/face-a-face',
-        image: HERO_IMG_LOUVOR,
+        image: HERO_IMG_FACE,
       },
       {
         id: 'loja',
@@ -237,7 +237,7 @@ export default function InicioScreen() {
         cta: 'VER VITRINE',
         ctaIcon: 'bag-handle-outline',
         route: '/loja',
-        image: HERO_IMG_TEMPLO,
+        image: HERO_IMG_LOJINHA,
       }
     );
 
