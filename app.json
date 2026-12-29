@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FFFFFF"
+      "backgroundColor": "#F7F2ED"
     },
     "web": {
       "bundler": "metro",
@@ -19,7 +19,7 @@
       "name": "IBPM Carvalho Ramos",
       "shortName": "IBPM CR",
       "themeColor": "#14110F",
-      "backgroundColor": "#FFFFFF"
+      "backgroundColor": "#F7F2ED"
     },
     "plugins": [
       "expo-router"
@@ -29,7 +29,7 @@
       "versionCode": 8,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#FFFFFF"
+        "backgroundColor": "#F7F2ED"
       }
     },
     "ios": {
