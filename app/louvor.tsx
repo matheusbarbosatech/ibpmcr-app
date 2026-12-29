@@ -27,8 +27,8 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
   {
     id: 'real-1',
     titulo: 'Tua Presença Vale Mais',
-    artista: 'Mateus Brito / Marcos Freire • IBPMCR 2026',
-    videoId: '9PdQkZAf7GE',
+    artista: 'Os Bravos / Mateus Brito • IBPMCR 2026',
+    videoId: 'PWr-EqPhPL8',
     categoria: 'Cultos 2026',
     tocadaEm2026: 'Tocada 10x em 2026',
     versiculo: 'Salmos 84:10',
