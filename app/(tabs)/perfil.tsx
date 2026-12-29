@@ -601,6 +601,39 @@ export default function PerfilScreen() {
         </View>
       </Card>
 
+      {/* SOBRE A IGREJA, HORÁRIOS & ENDEREÇO (PADRÃO PIB CURITIBA: NO PERFIL, SEM POLUIR A HOME) */}
+      <Card>
+        <Badge label={`Sobre a Igreja • Desde ${CHURCH_INFO.historia.fundacao}`} tone="blue" />
+        <Text style={styles.cardTitle}>{CHURCH_INFO.nomeCompleto}</Text>
+        <Text style={styles.cardSub}>
+          {CHURCH_INFO.endereco} — {CHURCH_INFO.cidadeUf}
+          {'\n'}
+          Domingo 09h (EBD) e 18h (Celebração c/ LIBRAS) • Quarta 08h e 19h30 • RCA Segunda 19h30.
+        </Text>
+        <View style={styles.memberActionsRow}>
+          <Button
+            label="Abrir no Maps"
+            icon="location"
+            variant="navy"
+            onPress={() => Linking.openURL(CHURCH_INFO.googleMapsUrl)}
+            style={{ flex: 1 }}
+          />
+          <Button
+            label="WhatsApp"
+            icon="logo-whatsapp"
+            variant="whatsapp"
+            onPress={() =>
+              Linking.openURL(
+                buildWhatsAppUrl(
+                  CHURCH_INFO.whatsappSecretaria,
+                  'Olá! Vim pelo aplicativo da IBPM Carvalho Ramos e gostaria de mais informações.'
+                )
+              )
+            }
+          />
+        </View>
+      </Card>
+
       <AppModal
         visible={showDeleteModal}
         title="Excluir Conta Permanentemente?"

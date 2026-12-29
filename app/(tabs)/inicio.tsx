@@ -1,13 +1,24 @@
-import { useEffect, useState, useCallback } from 'react';
-import { View, Text, TouchableOpacity, Linking, StyleSheet } from 'react-native';
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Linking,
+  StyleSheet,
+  ScrollView,
+  ImageBackground,
+  LayoutChangeEvent,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
+} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { CHURCH_INFO, FACE_A_FACE_EVENT, buildWhatsAppUrl } from '../../lib/churchConfig';
-import { loadGameProgress, GameProgress, DEFAULT_PROGRESS } from '../../lib/gameProgress';
 import { OnboardingModal } from '../../components/OnboardingModal';
 import {
   AppIcon,
+  AppIconName,
   ScreenContainer,
   Card,
   Badge,
@@ -18,6 +29,13 @@ import {
   useToast,
 } from '../../components/ui';
 import { colors, spacing, radius, typography, fonts } from '../../theme/tokens';
+
+const HERO_IMG_COMUNHAO = require('../../assets/hero/slide_comunhao.jpg');
+const HERO_IMG_CULTO = require('../../assets/hero/slide_culto.jpg');
+const HERO_IMG_LOUVOR = require('../../assets/hero/slide_louvor.jpg');
+const HERO_IMG_TEMPLO = require('../../assets/hero/slide_templo.jpg');
+
+type FeedFilter = 'destaques' | 'avisos' | 'devocional' | 'enquete' | 'horarios';
 
 interface Aviso {
   id: string;
@@ -34,6 +52,18 @@ interface EnqueteItem {
   opcoes: string[];
 }
 
+interface HeroSlide {
+  id: string;
+  tag: string;
+  titulo: string;
+  subtitulo: string;
+  cta: string;
+  ctaIcon: AppIconName;
+  route: string;
+  image: any;
+  isLive?: boolean;
+}
+
 const DEFAULT_ENQUETE: EnqueteItem = {
   id: 'default-18-anos-2027',
   titulo: 'Confraternização de 18 Anos da IBPMCR (2027)',
@@ -47,9 +77,39 @@ const DEFAULT_ENQUETE: EnqueteItem = {
   ],
 };
 
+const QUICK_SHORTCUTS: Array<{
+  id: string;
+  label: string;
+  icon: AppIconName;
+  color: string;
+  route: string;
+}> = [
+  { id: 'modo-culto', label: 'Modo Culto', icon: 'flame', color: colors.heartRed, route: '/modo-culto' },
+  { id: 'cantina', label: 'Cantina', icon: 'restaurant-outline', color: colors.heartRed, route: '/cantina' },
+  { id: 'loja', label: 'Lojinha', icon: 'bag-handle-outline', color: colors.navy, route: '/loja' },
+  { id: 'kids', label: 'Kids', icon: 'shield-checkmark-outline', color: colors.success, route: '/checkin-kids' },
+  { id: 'biblia', label: 'Bíblia', icon: 'book-outline', color: colors.navy, route: '/biblia' },
+  { id: 'louvor', label: 'Louvor', icon: 'musical-notes-outline', color: colors.flameText, route: '/louvor' },
+  { id: 'sou-novo', label: 'Sou Novo', icon: 'hand-left', color: colors.heartRed, route: '/sou-novo' },
+  { id: 'escalas', label: 'Escalas', icon: 'clipboard-outline', color: colors.flameText, route: '/escalas' },
+];
+
+const FEED_CHIPS: Array<{ id: FeedFilter; label: string }> = [
+  { id: 'destaques', label: 'Destaques' },
+  { id: 'avisos', label: 'Avisos' },
+  { id: 'devocional', label: 'Devocional' },
+  { id: 'enquete', label: 'Enquete' },
+  { id: 'horarios', label: 'Horários' },
+];
+
 export default function InicioScreen() {
   const router = useRouter();
   const { showToast } = useToast();
+
+  const carouselRef = useRef<ScrollView>(null);
+  const [carouselWidth, setCarouselWidth] = useState(358);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [feedFilter, setFeedFilter] = useState<FeedFilter>('destaques');
 
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,14 +128,8 @@ export default function InicioScreen() {
   const [enquete, setEnquete] = useState<EnqueteItem>(DEFAULT_ENQUETE);
   const [votoSelecionado, setVotoSelecionado] = useState<number | null>(null);
   const [contagemVotos, setContagemVotos] = useState<number[]>([18, 9, 5, 2]);
-  const [showGrade, setShowGrade] = useState(false);
-  const [gameProg, setGameProg] = useState<GameProgress>(DEFAULT_PROGRESS);
 
-  useEffect(() => {
-    loadGameProgress().then(setGameProg);
-  }, []);
-
-  const carregarAvisos = useCallback(async () => {
+  const carregarDados = useCallback(async () => {
     setLoading(true);
     setError(null);
     const [resAvisos, resCfg, resEnq] = await Promise.all([
@@ -118,8 +172,8 @@ export default function InicioScreen() {
   }, []);
 
   useEffect(() => {
-    carregarAvisos();
-  }, [carregarAvisos]);
+    carregarDados();
+  }, [carregarDados]);
 
   useEffect(() => {
     AsyncStorage.getItem(`ibpmcr_voto_${enquete.id}`)
@@ -128,6 +182,85 @@ export default function InicioScreen() {
       })
       .catch(() => {});
   }, [enquete.id]);
+
+  const versiculoTexto = cfg?.versiculo_dia_texto || CHURCH_INFO.pix.versiculoTexto;
+  const versiculoRef = cfg?.versiculo_dia_ref || CHURCH_INFO.pix.versiculoRef;
+  const cantinaAberta = cfg?.cantina_aberta !== false;
+  const cantinaDepto = cfg?.cantina_departamento || 'Departamento Infantil';
+  const totalVotos = contagemVotos.reduce((a, b) => a + b, 0) || 1;
+
+  // BLOCO 1 — Slides fotográficos reais da IBPMCR (estilo PIB Curitiba: 1 destaque por vez!)
+  const slides = useMemo<HeroSlide[]>(() => {
+    const list: HeroSlide[] = [
+      {
+        id: 'culto',
+        tag: cfg?.culto_ao_vivo ? 'AO VIVO AGORA • @IBPMCR' : 'CULTO EM DESTAQUE • DOM 18H',
+        titulo: cfg?.titulo_culto_destaque || 'Domingo de Celebração',
+        subtitulo: 'Adoração, Palavra e comunhão com tradução em LIBRAS.',
+        cta: cfg?.culto_ao_vivo ? 'ASSISTIR AO VIVO' : 'ASSISTA AGORA',
+        ctaIcon: 'play-circle',
+        route: '/videos',
+        image: HERO_IMG_COMUNHAO,
+        isLive: !!cfg?.culto_ao_vivo,
+      },
+    ];
+
+    if (cantinaAberta) {
+      list.push({
+        id: 'cantina',
+        tag: `CANTINA DE HOJE • RENDA: ${cantinaDepto.toUpperCase()}`,
+        titulo: 'Combo Salgado + Refri por R$ 8',
+        subtitulo: 'Reserve agora no app e retire com senha sem fila após o culto.',
+        cta: 'VER CARDÁPIO',
+        ctaIcon: 'restaurant-outline',
+        route: '/cantina',
+        image: HERO_IMG_CULTO,
+      });
+    }
+
+    list.push(
+      {
+        id: 'face-a-face',
+        tag: 'ENCONTRO COM DEUS • SÍTIO PENIEL',
+        titulo: FACE_A_FACE_EVENT.titulo,
+        subtitulo: 'Inscrições para Encontristas, Trabalhadores e Apadrinhamento.',
+        cta: 'ACESSAR ENCONTRO',
+        ctaIcon: 'arrow-forward',
+        route: '/face-a-face',
+        image: HERO_IMG_LOUVOR,
+      },
+      {
+        id: 'loja',
+        tag: 'LOJINHA, EBD & BAZAR SOLIDÁRIO',
+        titulo: 'Camisas, Revistas EBD & Bazar',
+        subtitulo: 'Reserve com PIX taxa zero e abençoe Missões Piauí e Salinha Kids.',
+        cta: 'VER VITRINE',
+        ctaIcon: 'bag-handle-outline',
+        route: '/loja',
+        image: HERO_IMG_TEMPLO,
+      }
+    );
+
+    return list;
+  }, [cfg, cantinaAberta, cantinaDepto]);
+
+  function onCarouselLayout(e: LayoutChangeEvent) {
+    const w = Math.floor(e.nativeEvent.layout.width);
+    if (w > 120 && w !== carouselWidth) setCarouselWidth(w);
+  }
+
+  function onCarouselScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
+    const x = e.nativeEvent.contentOffset.x;
+    const idx = Math.round(x / Math.max(carouselWidth, 1));
+    if (idx >= 0 && idx < slides.length && idx !== activeSlide) {
+      setActiveSlide(idx);
+    }
+  }
+
+  function goToSlide(idx: number) {
+    setActiveSlide(idx);
+    carouselRef.current?.scrollTo({ x: idx * carouselWidth, animated: true });
+  }
 
   async function votarEnquete(idx: number) {
     if (votoSelecionado !== null) {
@@ -151,22 +284,18 @@ export default function InicioScreen() {
     showToast('Voto registrado! Obrigado por participar das decisões da igreja.', 'success');
   }
 
-  const versiculoTexto = cfg?.versiculo_dia_texto || CHURCH_INFO.pix.versiculoTexto;
-  const versiculoRef = cfg?.versiculo_dia_ref || CHURCH_INFO.pix.versiculoRef;
-  const cantinaAberta = cfg?.cantina_aberta !== false;
-  const cantinaDepto = cfg?.cantina_departamento || 'Departamento Infantil';
-  const totalVotos = contagemVotos.reduce((a, b) => a + b, 0) || 1;
-
   function compartilharVersiculo() {
     const msg = `✨ *Palavra do Dia — IBPM Carvalho Ramos*\n\n${versiculoTexto}\n— ${versiculoRef}\n\n${CHURCH_INFO.saudacao}\n${CHURCH_INFO.youtubeUrl}`;
     Linking.openURL(`https://wa.me/?text=${encodeURIComponent(msg)}`);
   }
 
+  const avisosParaMostrar = feedFilter === 'destaques' ? avisos.slice(0, 3) : avisos;
+
   return (
     <ScreenContainer>
       <OnboardingModal />
 
-      {/* ALERTA URGENTE OPCIONAL (Ex: chuva forte / mudança de horário) */}
+      {/* ALERTA URGENTE OPCIONAL (só aparece se publicado no /admin) */}
       {cfg?.alerta_urgente ? (
         <View style={styles.alertBanner}>
           <AppIcon name="megaphone-outline" size={18} color={colors.textInverse} />
@@ -174,351 +303,298 @@ export default function InicioScreen() {
         </View>
       ) : null}
 
-      {/* HERO PRINCIPAL */}
-      <View style={styles.hero}>
-        <View style={styles.heroTopRow}>
-          <View style={styles.livePill}>
-            <View style={styles.liveDot} />
-            <Text style={styles.livePillText}>
-              {cfg?.culto_ao_vivo
-                ? 'CULTO AO VIVO AGORA • @IBPMCR'
-                : `IBPM CARVALHO RAMOS • ${CHURCH_INFO.youtubeHandle.toUpperCase()}`}
-            </Text>
-          </View>
-        </View>
-
-        <Text style={styles.heroTitle}>
-          {cfg?.titulo_culto_destaque || 'Domingo de Celebração & Quarta Profética'}
-        </Text>
-        <Text style={styles.heroSub}>
-          {CHURCH_INFO.saudacao} • Domingo às 18h (LIBRAS), EBD às 09h, Quarta às 08h e 19h30, RCA Segunda às 19h30.
-        </Text>
-
-        <View style={{ gap: spacing.sm, marginTop: spacing.xs }}>
-          <Button
-            label="Assistir no IBPMCR Play"
-            icon="play-circle"
-            variant="primary"
-            onPress={() => router.push('/videos')}
-          />
-          <View style={styles.heroActions}>
-            <Button
-              label="Modo Culto"
-              icon="flame"
-              variant="white"
-              onPress={() => router.push('/modo-culto')}
-              style={{ flex: 1 }}
-            />
-            <Button
-              label="Sou Novo"
-              icon="hand-left"
-              variant="white"
-              onPress={() => router.push('/sou-novo')}
-              style={{ flex: 1 }}
-            />
-          </View>
-        </View>
-      </View>
-
-      {/* CARD DESTAQUE: DESAFIO BÍBLICO DO DIA (ADULTOS + SALINHA KIDS) */}
-      <TouchableOpacity
-        activeOpacity={0.88}
-        onPress={() => router.push('/jogos')}
-        style={styles.gameBanner}
-        accessibilityRole="button"
-      >
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={styles.gameOverline}>
-            IBPMCR JOGOS • OFENSIVA 🔥 {gameProg.streak} DIAS · ⚡ {gameProg.xp} XP
-          </Text>
-          <Text style={styles.gameTitle}>Desafio Bíblico do Dia + Salinha Kids</Text>
-          <Text style={styles.gameSub}>
-            Termo Bíblico, Conexões, Quiz das RCAs e jogos seguros para crianças (3–10 anos).
-          </Text>
-        </View>
-        <View style={styles.gameCta}>
-          <Text style={styles.cantinaCtaText}>Jogar</Text>
-          <AppIcon name="arrow-forward" size={14} color={colors.textInverse} />
-        </View>
-      </TouchableOpacity>
-
-      {/* ATALHOS RÁPIDOS (8 AÇÕES ESSENCIAIS EM 2 LINHAS LIMPAS) */}
-      <View style={styles.quickGrid}>
-        <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/modo-culto')}>
-          <View style={styles.quickIconBox}>
-            <AppIcon name="flame" size={19} color={colors.heartRed} />
-          </View>
-          <Text style={styles.quickLabel}>Modo Culto</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/checkin-kids')}>
-          <View style={styles.quickIconBox}>
-            <AppIcon name="shield-checkmark-outline" size={19} color={colors.success} />
-          </View>
-          <Text style={styles.quickLabel}>Check-in Kids</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/louvor')}>
-          <View style={styles.quickIconBox}>
-            <AppIcon name="musical-notes-outline" size={19} color={colors.flameText} />
-          </View>
-          <Text style={styles.quickLabel}>Louvor</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/devocional')}>
-          <View style={styles.quickIconBox}>
-            <AppIcon name="sparkles-outline" size={19} color={colors.navy} />
-          </View>
-          <Text style={styles.quickLabel}>Devocional</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.quickGrid}>
-        <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/biblia')}>
-          <View style={styles.quickIconBox}>
-            <AppIcon name="book-outline" size={19} color={colors.navy} />
-          </View>
-          <Text style={styles.quickLabel}>Bíblia</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/cantina')}>
-          <View style={styles.quickIconBox}>
-            <AppIcon name="restaurant-outline" size={19} color={colors.heartRed} />
-          </View>
-          <Text style={styles.quickLabel}>Cantina</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/escalas')}>
-          <View style={styles.quickIconBox}>
-            <AppIcon name="clipboard-outline" size={19} color={colors.flameText} />
-          </View>
-          <Text style={styles.quickLabel}>Escalas</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.quickBtn} onPress={() => router.push('/perfil')}>
-          <View style={styles.quickIconBox}>
-            <AppIcon name="qr-code-outline" size={19} color={colors.navy} />
-          </View>
-          <Text style={styles.quickLabel}>PIX</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* BANNER CANTINA DE HOJE (72,6% DOS CULTOS DE 2026!) */}
-      {cantinaAberta ? (
-        <TouchableOpacity
-          activeOpacity={0.88}
-          onPress={() => router.push('/cantina')}
-          style={styles.cantinaBanner}
-          accessibilityRole="button"
+      {/* =====================================================================
+          BLOCO 1 — CARROSSEL HERO FOTOGRÁFICO REAL (PADRÃO PIB CURITIBA)
+         ===================================================================== */}
+      <View style={styles.carouselShell} onLayout={onCarouselLayout}>
+        <ScrollView
+          ref={carouselRef}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={onCarouselScroll}
+          onScrollEndDrag={onCarouselScroll}
+          scrollEventThrottle={16}
         >
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={styles.cantinaOverline}>CANTINA DE HOJE • RENDA: {cantinaDepto.toUpperCase()}</Text>
-            <Text style={styles.cantinaTitle}>Combo Salgado + Refri • R$ 8,00</Text>
-            <Text style={styles.cantinaSub}>
-              Coxinha, bolinho de aipim, empadão, mini pizza, quentinha R$ 12 — reserve agora e retire sem fila!
-            </Text>
-          </View>
-          <View style={styles.cantinaCta}>
-            <Text style={styles.cantinaCtaText}>Pedir</Text>
-            <AppIcon name="arrow-forward" size={14} color={colors.textInverse} />
-          </View>
-        </TouchableOpacity>
-      ) : null}
+          {slides.map((slide) => (
+            <TouchableOpacity
+              key={slide.id}
+              activeOpacity={0.92}
+              onPress={() => router.push(slide.route as any)}
+              style={[styles.heroSlide, { width: carouselWidth }]}
+              accessibilityRole="button"
+            >
+              <ImageBackground
+                source={slide.image}
+                style={styles.heroBg}
+                imageStyle={styles.heroBgImg}
+                resizeMode="cover"
+              >
+                <View style={styles.heroScrimTop} />
+                <View style={styles.heroScrimBottom} />
 
-      {/* BANNER LOJINHA, MATERIAL EBD & BAZAR SOLIDÁRIO */}
-      <TouchableOpacity
-        activeOpacity={0.88}
-        onPress={() => router.push('/loja')}
-        style={styles.cantinaBanner}
-        accessibilityRole="button"
-      >
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={styles.cantinaOverline}>LOJINHA, EBD &amp; BAZAR • RETIRADA NO TEMPLO</Text>
-          <Text style={styles.cantinaTitle}>Camisas, Revistas EBD &amp; Bazar Solidário</Text>
-          <Text style={styles.cantinaSub}>
-            Escolha tamanho, reserve com PIX taxa zero e abençoe Missões Piauí, Salinha Kids e Ação Social.
-          </Text>
-        </View>
-        <View style={[styles.cantinaCta, { backgroundColor: colors.navyDark }]}>
-          <Text style={styles.cantinaCtaText}>Ver Loja</Text>
-          <AppIcon name="bag-handle-outline" size={14} color={colors.textInverse} />
-        </View>
-      </TouchableOpacity>
+                <View style={styles.heroContent}>
+                  <View style={styles.heroTagRow}>
+                    <View style={[styles.heroTagDot, slide.isLive && styles.heroTagDotLive]} />
+                    <Text style={styles.heroTagText} numberOfLines={1}>
+                      {slide.tag}
+                    </Text>
+                  </View>
 
-      {/* DESTAQUE EVENTO: FACE A FACE */}
-      <TouchableOpacity
-        activeOpacity={0.88}
-        onPress={() => router.push('/face-a-face')}
-        style={styles.faceBanner}
-        accessibilityRole="button"
-      >
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={styles.faceOverline}>ENCONTRO COM DEUS • SÍTIO PENIEL</Text>
-          <Text style={styles.faceTitle}>{FACE_A_FACE_EVENT.titulo}</Text>
-          <Text style={styles.faceSub}>
-            {FACE_A_FACE_EVENT.subtitulo} • Encontrista, Trabalhador ou Apadrinhamento
-          </Text>
-        </View>
-        <View style={styles.faceCta}>
-          <Text style={styles.faceCtaText}>Acessar</Text>
-          <AppIcon name="arrow-forward" size={14} color={FACE_A_FACE_EVENT.colors.bg} />
-        </View>
-      </TouchableOpacity>
+                  <Text style={styles.heroTitle} numberOfLines={2}>
+                    {slide.titulo}
+                  </Text>
+                  <Text style={styles.heroSub} numberOfLines={2}>
+                    {slide.subtitulo}
+                  </Text>
 
-      {/* PALAVRA DO DIA */}
-      <Card style={styles.verseCard}>
-        <View style={styles.rowBetween}>
-          <Badge label="Palavra do Dia" tone="gold" />
-          <TouchableOpacity onPress={compartilharVersiculo} style={styles.shareLink}>
-            <AppIcon name="share-social-outline" size={16} color={colors.navy} />
-            <Text style={styles.shareLinkText}>Compartilhar</Text>
-          </TouchableOpacity>
-        </View>
-        <Text style={styles.verseQuote}>{versiculoTexto}</Text>
-        <Text style={styles.verseRef}>— {versiculoRef}</Text>
-        {cfg?.devocional_reflexao ? (
-          <Text style={styles.avisoDesc}>{cfg.devocional_reflexao}</Text>
-        ) : null}
-        <Button
-          label="Abrir Devocional de 3 Min & Trilha 7 Dias"
-          icon="book-outline"
-          variant="outline"
-          onPress={() => router.push('/devocional')}
-        />
-      </Card>
+                  <View style={styles.heroCtaRow}>
+                    <AppIcon name={slide.ctaIcon} size={15} color="#FCA5A5" />
+                    <Text style={styles.heroCtaText}>{slide.cta}</Text>
+                  </View>
+                </View>
+              </ImageBackground>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
 
-      {/* ENQUETE OFICIAL DA IGREJA (GOVERNANÇA PARTICIPATIVA) */}
-      <Card>
-        <View style={styles.rowBetween}>
-          <Badge label="Enquete Oficial" tone="red" />
-          <Text style={styles.voteMeta}>{totalVotos} votos</Text>
-        </View>
-        <Text style={styles.avisoTitle}>{enquete.titulo}</Text>
-        {enquete.descricao ? <Text style={styles.avisoDesc}>{enquete.descricao}</Text> : null}
-
-        <View style={{ gap: spacing.xs, marginTop: 4 }}>
-          {enquete.opcoes.map((opt, idx) => {
-            const pct = Math.round(((contagemVotos[idx] || 0) / totalVotos) * 100);
-            const chosen = votoSelecionado === idx;
+        {/* INDICADORES EM BARRINHA (ESTILO PIB CURITIBA) */}
+        <View style={styles.barsRow}>
+          {slides.map((s, idx) => {
+            const active = idx === activeSlide;
             return (
               <TouchableOpacity
-                key={opt}
-                onPress={() => votarEnquete(idx)}
-                style={[styles.pollOption, chosen && styles.pollOptionChosen]}
-              >
-                <View style={styles.rowBetween}>
-                  <Text style={[styles.pollOptText, chosen && { color: colors.heartRed, fontWeight: '700' }]}>
-                    {chosen ? '✓ ' : ''}
-                    {opt}
-                  </Text>
-                  {votoSelecionado !== null ? <Text style={styles.pollPct}>{pct}%</Text> : null}
-                </View>
-                {votoSelecionado !== null ? (
-                  <View style={styles.pollBarBg}>
-                    <View style={[styles.pollBarFill, { width: `${pct}%` }]} />
-                  </View>
-                ) : null}
-              </TouchableOpacity>
+                key={s.id}
+                onPress={() => goToSlide(idx)}
+                hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+                style={[styles.barDot, active && styles.barDotActive]}
+                accessibilityLabel={`Ir para destaque ${idx + 1}: ${s.titulo}`}
+              />
             );
           })}
         </View>
-      </Card>
-
-      {/* AVISOS DA SEMANA */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Avisos da Semana</Text>
-        <TouchableOpacity onPress={carregarAvisos}>
-          <Text style={styles.sectionLink}>Atualizar</Text>
-        </TouchableOpacity>
       </View>
 
-      {loading ? (
-        <>
-          <SkeletonCard lines={2} />
-          <SkeletonCard lines={2} />
-        </>
-      ) : error ? (
-        <ErrorState message={error} onRetry={carregarAvisos} />
-      ) : avisos.length === 0 ? (
-        <EmptyState
-          icon="megaphone-outline"
-          title="Nenhum aviso publicado"
-          description="Os novos avisos da IBPM Carvalho Ramos aparecerão aqui assim que forem publicados."
-        />
-      ) : (
-        <View style={{ gap: spacing.md }}>
-          {avisos.map((a) => (
-            <Card key={a.id} style={a.destaque ? styles.destaqueCard : undefined}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.avisoTitle}>{a.titulo}</Text>
-                {a.destaque ? <Badge label="Destaque" tone="red" /> : null}
-              </View>
-              <Text style={styles.avisoDesc}>{a.descricao}</Text>
-            </Card>
-          ))}
-        </View>
-      )}
-
-      {/* GRADE SEMANAL COMPLETA + NOSSA HISTÓRIA (2009–2027) */}
-      <Card>
-        <View style={styles.rowBetween}>
-          <Badge label="Grade Semanal Real • IBPMCR" tone="gold" />
-          <TouchableOpacity onPress={() => setShowGrade(!showGrade)}>
-            <Text style={styles.sectionLink}>{showGrade ? 'Recolher' : 'Ver todos (7)'}</Text>
-          </TouchableOpacity>
-        </View>
-        {(showGrade ? CHURCH_INFO.horariosFixos : CHURCH_INFO.horariosFixos.slice(0, 4)).map((h) => (
-          <View key={`${h.dia}-${h.horario}`} style={styles.gradeRow}>
-            <Text style={styles.gradeDay}>
-              {h.dia} • {h.horario}
+      {/* =====================================================================
+          BLOCO 2 — FAIXA HORIZONTAL ÚNICA DE ATALHOS (SEM DUPLICAÇÃO!)
+         ===================================================================== */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.shortcutsStrip}
+      >
+        {QUICK_SHORTCUTS.map((item) => (
+          <TouchableOpacity
+            key={item.id}
+            activeOpacity={0.8}
+            onPress={() => router.push(item.route as any)}
+            style={styles.shortcutItem}
+            accessibilityRole="button"
+          >
+            <View style={styles.shortcutCircle}>
+              <AppIcon name={item.icon} size={20} color={item.color} />
+            </View>
+            <Text style={styles.shortcutLabel} numberOfLines={1}>
+              {item.label}
             </Text>
-            <Text style={styles.gradeTitle}>{h.titulo}</Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
+      {/* =====================================================================
+          BLOCO 3 — CHIPS DE FILTRO DO FEED (ESTILO PIB CURITIBA)
+         ===================================================================== */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterStrip}
+      >
+        {FEED_CHIPS.map((chip) => {
+          const active = feedFilter === chip.id;
+          return (
+            <TouchableOpacity
+              key={chip.id}
+              activeOpacity={0.85}
+              onPress={() => setFeedFilter(chip.id)}
+              style={[styles.filterChip, active && styles.filterChipActive]}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                {chip.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {/* =====================================================================
+          BLOCO 4 — FEED LIMPO & RESPIRÁVEL CONFORME O FILTRO
+         ===================================================================== */}
+      {feedFilter === 'destaques' || feedFilter === 'devocional' ? (
+        <Card style={styles.verseCard}>
+          <View style={styles.rowBetween}>
+            <Badge label="Palavra do Dia" tone="gold" />
+            <TouchableOpacity onPress={compartilharVersiculo} style={styles.shareLink}>
+              <AppIcon name="share-social-outline" size={15} color={colors.navy} />
+              <Text style={styles.shareLinkText}>Compartilhar</Text>
+            </TouchableOpacity>
           </View>
-        ))}
-      </Card>
+          <Text style={styles.verseQuote}>{versiculoTexto}</Text>
+          <Text style={styles.verseRef}>— {versiculoRef}</Text>
+          {feedFilter === 'devocional' && cfg?.devocional_reflexao ? (
+            <Text style={styles.avisoDesc}>{cfg.devocional_reflexao}</Text>
+          ) : null}
+          <TouchableOpacity
+            onPress={() => router.push('/devocional')}
+            style={styles.inlineLinkRow}
+            accessibilityRole="button"
+          >
+            <Text style={styles.inlineLinkText}>Ler devocional de 3 min &amp; Trilha 7 Dias</Text>
+            <AppIcon name="arrow-forward" size={14} color={colors.heartRed} />
+          </TouchableOpacity>
+        </Card>
+      ) : null}
 
-      <Card style={styles.historyCard}>
-        <Badge label={`Nossa História • Desde ${CHURCH_INFO.historia.fundacao}`} tone="blue" />
-        <Text style={styles.avisoTitle}>Rumo aos 18 Anos em 2027</Text>
-        {CHURCH_INFO.historia.marcos.map((m) => (
-          <Text key={m} style={styles.avisoDesc}>
-            • {m}
-          </Text>
-        ))}
-      </Card>
+      {feedFilter === 'destaques' || feedFilter === 'avisos' ? (
+        <View style={{ gap: spacing.md }}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Avisos da Semana</Text>
+            {feedFilter === 'destaques' && avisos.length > 3 ? (
+              <TouchableOpacity onPress={() => setFeedFilter('avisos')}>
+                <Text style={styles.sectionLink}>Ver todos ({avisos.length})</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity onPress={carregarDados}>
+                <Text style={styles.sectionLink}>Atualizar</Text>
+              </TouchableOpacity>
+            )}
+          </View>
 
-      {/* LOCALIZAÇÃO & CONTATO */}
-      <Card style={styles.locationCard}>
-        <Badge label="Venha nos visitar" tone="blue" />
-        <Text style={styles.avisoTitle}>{CHURCH_INFO.nomeCompleto}</Text>
-        <Text style={styles.avisoDesc}>
-          {CHURCH_INFO.endereco}
-          {'\n'}
-          {CHURCH_INFO.cidadeUf}
-        </Text>
-        <View style={styles.heroActions}>
-          <Button
-            label="Abrir no Maps"
-            icon="location"
-            variant="navy"
-            onPress={() => Linking.openURL(CHURCH_INFO.googleMapsUrl)}
-            style={{ flex: 1 }}
-          />
-          <Button
-            label="WhatsApp"
-            icon="logo-whatsapp"
-            variant="whatsapp"
-            onPress={() =>
-              Linking.openURL(
-                buildWhatsAppUrl(
-                  CHURCH_INFO.whatsappSecretaria,
-                  'Olá! Vim pelo aplicativo da IBPM Carvalho Ramos e gostaria de mais informações.'
-                )
-              )
-            }
-          />
+          {loading ? (
+            <>
+              <SkeletonCard lines={2} />
+              <SkeletonCard lines={2} />
+            </>
+          ) : error ? (
+            <ErrorState message={error} onRetry={carregarDados} />
+          ) : avisosParaMostrar.length === 0 ? (
+            <EmptyState
+              icon="megaphone-outline"
+              title="Nenhum aviso publicado"
+              description="Os novos avisos da IBPM Carvalho Ramos aparecerão aqui assim que forem publicados."
+            />
+          ) : (
+            <View style={{ gap: spacing.sm }}>
+              {avisosParaMostrar.map((a) => (
+                <Card key={a.id} style={a.destaque ? styles.destaqueCard : undefined}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.avisoTitle}>{a.titulo}</Text>
+                    {a.destaque ? <Badge label="Destaque" tone="red" /> : null}
+                  </View>
+                  <Text style={styles.avisoDesc}>{a.descricao}</Text>
+                </Card>
+              ))}
+            </View>
+          )}
         </View>
-      </Card>
+      ) : null}
+
+      {feedFilter === 'enquete' ? (
+        <Card>
+          <View style={styles.rowBetween}>
+            <Badge label="Enquete Oficial" tone="red" />
+            <Text style={styles.voteMeta}>{totalVotos} votos</Text>
+          </View>
+          <Text style={styles.avisoTitle}>{enquete.titulo}</Text>
+          {enquete.descricao ? <Text style={styles.avisoDesc}>{enquete.descricao}</Text> : null}
+
+          <View style={{ gap: spacing.xs, marginTop: 4 }}>
+            {enquete.opcoes.map((opt, idx) => {
+              const pct = Math.round(((contagemVotos[idx] || 0) / totalVotos) * 100);
+              const chosen = votoSelecionado === idx;
+              return (
+                <TouchableOpacity
+                  key={opt}
+                  onPress={() => votarEnquete(idx)}
+                  style={[styles.pollOption, chosen && styles.pollOptionChosen]}
+                >
+                  <View style={styles.rowBetween}>
+                    <Text style={[styles.pollOptText, chosen && { color: colors.heartRed, fontWeight: '700' }]}>
+                      {chosen ? '✓ ' : ''}
+                      {opt}
+                    </Text>
+                    {votoSelecionado !== null ? <Text style={styles.pollPct}>{pct}%</Text> : null}
+                  </View>
+                  {votoSelecionado !== null ? (
+                    <View style={styles.pollBarBg}>
+                      <View style={[styles.pollBarFill, { width: `${pct}%` }]} />
+                    </View>
+                  ) : null}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </Card>
+      ) : null}
+
+      {feedFilter === 'horarios' ? (
+        <View style={{ gap: spacing.md }}>
+          <Card>
+            <Badge label="Programação Semanal • IBPMCR" tone="gold" />
+            <Text style={styles.avisoTitle}>Horários de Cultos &amp; RCAs</Text>
+            {CHURCH_INFO.horariosFixos.map((h) => (
+              <View key={`${h.dia}-${h.horario}`} style={styles.gradeRow}>
+                <Text style={styles.gradeDay}>
+                  {h.dia} • {h.horario}
+                </Text>
+                <Text style={styles.gradeTitle}>{h.titulo}</Text>
+              </View>
+            ))}
+          </Card>
+
+          <Card>
+            <Badge label="Venha nos visitar" tone="blue" />
+            <Text style={styles.avisoTitle}>{CHURCH_INFO.nomeCompleto}</Text>
+            <Text style={styles.avisoDesc}>
+              {CHURCH_INFO.endereco}
+              {'\n'}
+              {CHURCH_INFO.cidadeUf}
+            </Text>
+            <View style={styles.rowActions}>
+              <Button
+                label="Abrir no Maps"
+                icon="location"
+                variant="navy"
+                onPress={() => Linking.openURL(CHURCH_INFO.googleMapsUrl)}
+                style={{ flex: 1 }}
+              />
+              <Button
+                label="WhatsApp"
+                icon="logo-whatsapp"
+                variant="whatsapp"
+                onPress={() =>
+                  Linking.openURL(
+                    buildWhatsAppUrl(
+                      CHURCH_INFO.whatsappSecretaria,
+                      'Olá! Vim pelo aplicativo da IBPM Carvalho Ramos e gostaria de mais informações.'
+                    )
+                  )
+                }
+              />
+            </View>
+          </Card>
+
+          <Card style={styles.historyCard}>
+            <Badge label={`Nossa História • Desde ${CHURCH_INFO.historia.fundacao}`} tone="gold" />
+            <Text style={styles.avisoTitle}>Rumo aos 18 Anos em 2027</Text>
+            {CHURCH_INFO.historia.marcos.map((m) => (
+              <Text key={m} style={styles.avisoDesc}>
+                • {m}
+              </Text>
+            ))}
+          </Card>
+        </View>
+      ) : null}
     </ScreenContainer>
   );
 }
@@ -533,159 +609,189 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   alertText: { flex: 1, color: colors.textInverse, fontSize: 13, fontWeight: '700' },
-  hero: {
-    backgroundColor: colors.navyDark,
+
+  // BLOCO 1 — Carrossel Hero Fotográfico Real
+  carouselShell: {
     borderRadius: radius.xl,
-    padding: spacing.xl,
-    gap: spacing.md,
+    overflow: 'hidden',
+    backgroundColor: colors.navyDark,
   },
-  heroTopRow: { flexDirection: 'row', alignItems: 'center' },
-  livePill: {
+  heroSlide: {
+    height: 236,
+  },
+  heroBg: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  heroBgImg: {
+    borderRadius: radius.xl,
+  },
+  heroScrimTop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(18, 14, 12, 0.34)',
+  },
+  heroScrimBottom: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 170,
+    backgroundColor: 'rgba(18, 14, 12, 0.72)',
+  },
+  heroContent: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: 28,
+    paddingTop: spacing.md,
+    gap: 5,
+  },
+  heroTagRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(201, 150, 59, 0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(201, 150, 59, 0.42)',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
-    borderRadius: radius.full,
   },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.heartRed },
-  livePillText: { color: '#F5EFE2', fontSize: 10, fontWeight: '700', letterSpacing: 0.9 },
-  heroTitle: { ...typography.display, fontFamily: fonts.serif, color: colors.textInverse },
-  heroSub: { ...typography.body, color: colors.textInverseSoft },
-  heroActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
-  quickGrid: { flexDirection: 'row', gap: spacing.sm },
-  quickBtn: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xs,
+  heroTagDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: colors.flameGold,
+  },
+  heroTagDotLive: {
+    backgroundColor: '#EF4444',
+  },
+  heroTagText: {
+    color: '#F5E7C6',
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.9,
+  },
+  heroTitle: {
+    fontFamily: fonts.serif,
+    fontSize: 24,
+    lineHeight: 28,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  heroSub: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: 'rgba(255, 250, 244, 0.88)',
+  },
+  heroCtaRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: 6,
+    marginTop: 4,
   },
-  quickIconBox: {
-    width: 38,
-    height: 38,
+  heroCtaText: {
+    color: '#FCA5A5',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  barsRow: {
+    position: 'absolute',
+    left: spacing.lg,
+    bottom: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  barDot: {
+    width: 18,
+    height: 3.5,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.36)',
+  },
+  barDotActive: {
+    width: 30,
+    backgroundColor: '#FFFFFF',
+  },
+
+  // BLOCO 2 — Atalhos horizontais limpos
+  shortcutsStrip: {
+    gap: spacing.md,
+    paddingVertical: 2,
+    paddingHorizontal: 2,
+  },
+  shortcutItem: {
+    alignItems: 'center',
+    width: 64,
+    gap: 6,
+  },
+  shortcutCircle: {
+    width: 50,
+    height: 50,
     borderRadius: radius.full,
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  quickLabel: { fontSize: 11, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
-  gameBanner: {
-    backgroundColor: colors.flameSoft,
-    borderWidth: 1.5,
-    borderColor: colors.flameGold,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  gameOverline: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: colors.flameText },
-  gameTitle: { fontFamily: fonts.serif, fontSize: 20, fontWeight: '700', color: colors.textPrimary },
-  gameSub: { fontSize: 12, color: colors.textSecondary, lineHeight: 18 },
-  gameCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: colors.navyDark,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
-    borderRadius: radius.md,
-  },
-  cantinaBanner: {
-    backgroundColor: '#FFFDF9',
-    borderWidth: 1.5,
-    borderColor: colors.heartRed,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  cantinaOverline: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: colors.heartRed },
-  cantinaTitle: { fontFamily: fonts.serif, fontSize: 20, fontWeight: '700', color: colors.textPrimary },
-  cantinaSub: { fontSize: 12, color: colors.textSecondary, lineHeight: 18 },
-  cantinaCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: colors.heartRed,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
-    borderRadius: radius.md,
-  },
-  cantinaCtaText: { fontSize: 12, fontWeight: '700', color: colors.textInverse },
-  faceBanner: {
-    backgroundColor: FACE_A_FACE_EVENT.colors.bg,
-    borderWidth: 1,
-    borderColor: 'rgba(230, 180, 103, 0.45)',
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  faceOverline: { fontSize: 10, fontWeight: '700', letterSpacing: 1, color: FACE_A_FACE_EVENT.colors.gold },
-  faceTitle: {
-    fontFamily: fonts.serif,
-    fontSize: 22,
+  shortcutLabel: {
+    fontSize: 11,
     fontWeight: '700',
-    color: FACE_A_FACE_EVENT.colors.gold,
-    letterSpacing: 1.2,
+    color: colors.textPrimary,
+    textAlign: 'center',
   },
-  faceSub: { fontSize: 12, color: FACE_A_FACE_EVENT.colors.cream },
-  faceCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: FACE_A_FACE_EVENT.colors.gold,
-    paddingHorizontal: 12,
+
+  // BLOCO 3 — Chips de filtro (PIB Curitiba)
+  filterStrip: {
+    gap: spacing.xs,
+    paddingVertical: 2,
+  },
+  filterChip: {
+    paddingHorizontal: 15,
     paddingVertical: 8,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
   },
-  faceCtaText: { fontSize: 12, fontWeight: '700', color: FACE_A_FACE_EVENT.colors.bg },
-  verseCard: { backgroundColor: '#FFFDF9' },
+  filterChipActive: {
+    backgroundColor: colors.heartRed,
+    borderColor: colors.heartRed,
+  },
+  filterChipText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: colors.textSecondary,
+  },
+  filterChipTextActive: {
+    color: colors.textInverse,
+  },
+
+  // BLOCO 4 — Feed limpo
+  verseCard: {
+    backgroundColor: colors.flameSoft,
+    borderColor: colors.flameGold,
+  },
   verseQuote: {
     fontFamily: fonts.serif,
     fontSize: 17,
-    lineHeight: 26,
+    lineHeight: 25,
     color: colors.textPrimary,
     fontStyle: 'italic',
   },
-  verseRef: { ...typography.caption, color: colors.navy, fontWeight: '700' },
+  verseRef: { ...typography.bodyBold, color: colors.flameText },
+  inlineLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingTop: 2,
+  },
+  inlineLinkText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.heartRed,
+  },
   shareLink: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   shareLinkText: { fontSize: 12, fontWeight: '700', color: colors.navy },
-  voteMeta: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
-  pollOption: {
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    backgroundColor: colors.surfaceAlt,
-    gap: 6,
-  },
-  pollOptionChosen: { borderColor: colors.heartRed, backgroundColor: '#FFF5F5' },
-  pollOptText: { fontSize: 13, fontWeight: '600', color: colors.textPrimary, flex: 1 },
-  pollPct: { fontSize: 12, fontWeight: '800', color: colors.heartRed },
-  pollBarBg: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' },
-  pollBarFill: { height: 6, borderRadius: 3, backgroundColor: colors.heartRed },
+
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: spacing.xs,
   },
   sectionTitle: { ...typography.h2, color: colors.textPrimary },
   sectionLink: { fontSize: 13, fontWeight: '700', color: colors.heartRed },
@@ -695,17 +801,57 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  destaqueCard: { borderColor: colors.heartRed, borderWidth: 1.5 },
+  rowActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  destaqueCard: { borderLeftWidth: 4, borderLeftColor: colors.heartRed },
   avisoTitle: { ...typography.h3, color: colors.textPrimary, flex: 1 },
   avisoDesc: { ...typography.body, color: colors.textSecondary },
+
+  // Enquete
+  voteMeta: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
+  pollOption: {
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: 6,
+  },
+  pollOptionChosen: {
+    borderColor: colors.heartRed,
+    backgroundColor: colors.heartRedSoft,
+  },
+  pollOptText: { fontSize: 13, color: colors.textPrimary, flex: 1 },
+  pollPct: { fontSize: 12, fontWeight: '800', color: colors.navy },
+  pollBarBg: {
+    height: 6,
+    borderRadius: 4,
+    backgroundColor: colors.border,
+    overflow: 'hidden',
+  },
+  pollBarFill: {
+    height: '100%',
+    backgroundColor: colors.heartRed,
+    borderRadius: 4,
+  },
+
+  // Horários & História
   gradeRow: {
-    paddingVertical: 6,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 7,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
-    gap: 2,
+    gap: spacing.sm,
   },
-  gradeDay: { fontSize: 11, fontWeight: '800', color: colors.heartRed, letterSpacing: 0.4 },
-  gradeTitle: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
-  historyCard: { backgroundColor: '#FFFDF9' },
-  locationCard: { backgroundColor: colors.surfaceAlt },
+  gradeDay: { fontSize: 12, fontWeight: '800', color: colors.navy },
+  gradeTitle: { fontSize: 12, color: colors.textSecondary, flex: 1, textAlign: 'right' },
+  historyCard: {
+    backgroundColor: colors.surfaceAlt,
+  },
 });
