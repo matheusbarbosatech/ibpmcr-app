@@ -6,23 +6,32 @@ import {
   Image,
   Platform,
   Linking,
-  ScrollView,
   TouchableOpacity,
+  ScrollView,
   StyleSheet,
 } from 'react-native';
-import { WebView } from 'react-native-webview';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
-import { CHURCH_INFO, IBPMCR_PLAY_CATALOG, VideoPlayItem } from '../../lib/churchConfig';
-import { AppIcon, ScreenContainer, Card, Badge, Button, useToast } from '../../components/ui';
+import { CHURCH_INFO } from '../../lib/churchConfig';
+import {
+  CULTOS_CATALOG,
+  CultoCatalogItem,
+  PLAYLIST_DEFS,
+  PlaylistKey,
+  THEME_DEFS,
+  ThemeKey,
+} from '../../lib/cultosCatalog';
+import { AppIcon, ScreenContainer, Card, Badge, Button, AppModal, useToast } from '../../components/ui';
+import { UnderlineTabs } from '../../components/ui/UnderlineTabs';
+import { YouTubeEmbedPlayer } from '../../components/ui/YouTubeEmbedPlayer';
+import { InlineBibleReader } from '../../components/InlineBibleReader';
 import { colors, spacing, radius, fonts } from '../../theme/tokens';
 
 const SAVED_KEY = 'ibpmcr_play_saved_ids_v1';
 const NOTES_PREFIX = 'ibpmcr_nota_video_';
-const YOUTUBE_ORIGIN = 'https://app-ibpmcr.vercel.app';
+const PAGE_SIZE = 24;
 
-type FilterKey = 'todos' | 'domingo' | 'quarta' | 'palavra' | 'salvos';
+type PlaySectionTab = 'playlists' | 'biblia' | 'anotacoes';
 
 function extractYouTubeId(input?: string | null): string | null {
   if (!input) return null;
@@ -35,21 +44,6 @@ function extractYouTubeId(input?: string | null): string | null {
   return match ? match[1] : null;
 }
 
-function classifySerie(title: string): string {
-  const t = title.toLowerCase();
-  if (t.includes('santa ceia')) return 'Domingo de Celebração';
-  if (t.includes('domingo')) return 'Domingo de Celebração';
-  if (t.includes('quarta')) return 'Quarta Profética';
-  if (t.includes('ao vivo') && t.includes('|')) return 'Louvor Ao Vivo';
-  return 'Palavra Pastoral';
-}
-
-function formatIsoBr(iso?: string): string {
-  if (!iso || iso.length < 10) return 'Recente';
-  const [y, m, d] = iso.slice(0, 10).split('-');
-  return `${d}/${m}/${y}`;
-}
-
 function decodeXmlEntities(str: string): string {
   return str
     .replace(/&amp;/g, '&')
@@ -59,49 +53,53 @@ function decodeXmlEntities(str: string): string {
     .replace(/&gt;/g, '>');
 }
 
-function buildNativeYouTubeHtml(videoId: string): string {
-  return `<!DOCTYPE html>
-<html>
-<head>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-<style>
-  * { margin:0; padding:0; box-sizing:border-box; }
-  html, body { width:100%; height:100%; background:#000; overflow:hidden; }
-  iframe { width:100%; height:100%; border:0; display:block; }
-</style>
-</head>
-<body>
-  <iframe
-    src="https://www.youtube.com/embed/${videoId}?playsinline=1&rel=0&modestbranding=1&fs=1&origin=${encodeURIComponent(YOUTUBE_ORIGIN)}"
-    referrerpolicy="strict-origin-when-cross-origin"
-    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-    allowfullscreen
-  ></iframe>
-</body>
-</html>`;
+function formatIsoBr(iso?: string): string {
+  if (!iso || iso.length < 10) return 'Recente';
+  const [y, m, d] = iso.slice(0, 10).split('-');
+  return `${d}/${m}/${y}`;
+}
+
+function classifyPlaylistQuick(title: string): CultoCatalogItem['playlist'] {
+  const tl = title.toLowerCase();
+  if (tl.includes('conferência') || tl.includes('conferencia')) return 'conferencias';
+  if (tl.includes('festividade') || tl.includes('aniversário') || tl.includes('anos')) return 'festividades';
+  if (tl.includes('campanha') || tl.includes('clamor') || tl.includes('vigília')) return 'campanhas';
+  if (tl.includes('ceia')) return 'santa-ceia';
+  if (tl.includes('quarta')) return 'quartas';
+  if (tl.includes('domingo') || tl.includes('celebração')) return 'domingos';
+  if (tl.includes('ao vivo') && tl.includes('|')) return 'louvor';
+  return 'especiais';
 }
 
 export default function VideosPlayScreen() {
-  const router = useRouter();
   const { showToast } = useToast();
 
-  const [videos, setVideos] = useState<VideoPlayItem[]>(IBPMCR_PLAY_CATALOG);
-  const [ativo, setAtivo] = useState<VideoPlayItem>(IBPMCR_PLAY_CATALOG[0]);
+  const [catalog, setCatalog] = useState<CultoCatalogItem[]>(CULTOS_CATALOG);
+  const [ativo, setAtivo] = useState<CultoCatalogItem>(CULTOS_CATALOG[0]);
   const [aoVivo, setAoVivo] = useState(false);
   const [liveVideoId, setLiveVideoId] = useState<string | null>(null);
   const [sincronizado, setSincronizado] = useState(false);
 
-  const [filtro, setFiltro] = useState<FilterKey>('todos');
-  const [busca, setBusca] = useState('');
-  const [salvos, setSalvos] = useState<string[]>([]);
+  // 3 Underline Tabs abaixo do vídeo (Playlists | Bíblia | Anotações) — ZERO sair do culto!
+  const [sectionTab, setSectionTab] = useState<PlaySectionTab>('playlists');
 
-  const [showNotes, setShowNotes] = useState(false);
+  // Filtros limpos em Dropdown (Playlist + Tema + Ano + Busca)
+  const [playlist, setPlaylist] = useState<PlaylistKey>('todos');
+  const [tema, setTema] = useState<ThemeKey>('todos');
+  const [ano, setAno] = useState<string>('Todos');
+  const [busca, setBusca] = useState('');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  const [playlistModal, setPlaylistModal] = useState(false);
+  const [temaModal, setTemaModal] = useState(false);
+
+  // Salvos e Anotações por vídeo
+  const [salvos, setSalvos] = useState<string[]>([]);
   const [anotacao, setAnotacao] = useState('');
   const [salvoEm, setSalvoEm] = useState<string | null>(null);
 
   const currentVideoId = aoVivo && liveVideoId ? liveVideoId : ativo.videoId;
 
-  // Carrega lista de favoritos salvos localmente
   useEffect(() => {
     AsyncStorage.getItem(SAVED_KEY)
       .then((raw) => {
@@ -110,7 +108,6 @@ export default function VideosPlayScreen() {
       .catch(() => {});
   }, []);
 
-  // Carrega anotações específicas do culto atualmente selecionado
   useEffect(() => {
     setSalvoEm(null);
     AsyncStorage.getItem(`${NOTES_PREFIX}${currentVideoId}`)
@@ -118,9 +115,8 @@ export default function VideosPlayScreen() {
       .catch(() => setAnotacao(''));
   }, [currentVideoId]);
 
-  // Sincroniza status AO VIVO do Supabase + Feed oficial do Canal @ibpmcr
+  // Sincroniza Live do Supabase + RSS oficial do @ibpmcr para sempre puxar cultos novos no topo!
   const sincronizarCanal = useCallback(async () => {
-    // 1. Status Ao Vivo configurado pelo Pastor/Mídia no /admin
     supabase
       .from('configuracoes_igreja')
       .select('culto_ao_vivo, link_youtube_ao_vivo, youtube_video_id')
@@ -136,16 +132,14 @@ export default function VideosPlayScreen() {
         }
       });
 
-    // 2. Feed oficial real do canal @ibpmcr (UCHhLxWRcCB-xKo0ifOQ8MVQ)
     const rssUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${CHURCH_INFO.youtubeChannelId}`;
     try {
+      const novos: CultoCatalogItem[] = [];
       if (Platform.OS !== 'web') {
         const res = await fetch(rssUrl);
         if (res.ok) {
           const xml = await res.text();
-          const entries = xml.split('<entry>').slice(1);
-          const parsed: VideoPlayItem[] = [];
-          for (const block of entries) {
+          for (const block of xml.split('<entry>').slice(1)) {
             const vidMatch = block.match(/<yt:videoId>([^<]+)<\/yt:videoId>/);
             const titleMatch = block.match(/<title>([^<]+)<\/title>/);
             const pubMatch = block.match(/<published>([^<]+)<\/published>/);
@@ -153,22 +147,16 @@ export default function VideosPlayScreen() {
             const title = decodeXmlEntities(titleMatch[1]).trim();
             if (title.toLowerCase().includes('#shorts')) continue;
             const vid = vidMatch[1].trim();
-            parsed.push({
-              id: vid,
+            const pub = pubMatch?.[1] || '';
+            novos.push({
               videoId: vid,
               titulo: title,
-              subtitulo: 'Transmissão oficial do canal @ibpmcr no YouTube.',
-              categoria: 'culto',
-              serie: classifySerie(title),
-              duracao: 'YouTube @ibpmcr',
-              data: formatIsoBr(pubMatch?.[1]),
+              data: formatIsoBr(pub),
+              ano: pub.slice(0, 4),
+              duracao: '',
+              playlist: classifyPlaylistQuick(title),
+              tema: 'geral',
             });
-          }
-          if (parsed.length > 0) {
-            setVideos(parsed);
-            setAtivo((prev) => parsed.find((x) => x.videoId === prev.videoId) || parsed[0]);
-            setSincronizado(true);
-            return;
           }
         }
       } else {
@@ -177,34 +165,37 @@ export default function VideosPlayScreen() {
         );
         if (res.ok) {
           const json = await res.json();
-          if (Array.isArray(json.items) && json.items.length > 0) {
-            const parsed: VideoPlayItem[] = json.items
-              .filter((it: any) => !String(it.title || '').toLowerCase().includes('#shorts'))
-              .map((it: any) => {
-                const vid = extractYouTubeId(it.link) || String(it.guid || '').split(':').pop() || '';
-                const title = String(it.title || '').trim();
-                return {
-                  id: vid,
-                  videoId: vid,
-                  titulo: title,
-                  subtitulo: 'Transmissão oficial do canal @ibpmcr no YouTube.',
-                  categoria: 'culto' as const,
-                  serie: classifySerie(title),
-                  duracao: 'YouTube @ibpmcr',
-                  data: formatIsoBr(it.pubDate),
-                };
-              })
-              .filter((v: VideoPlayItem) => v.videoId.length === 11);
-            if (parsed.length > 0) {
-              setVideos(parsed);
-              setAtivo((prev) => parsed.find((x) => x.videoId === prev.videoId) || parsed[0]);
-              setSincronizado(true);
+          if (Array.isArray(json.items)) {
+            for (const it of json.items) {
+              const title = String(it.title || '').trim();
+              if (title.toLowerCase().includes('#shorts')) continue;
+              const vid = extractYouTubeId(it.link) || String(it.guid || '').split(':').pop() || '';
+              if (vid.length !== 11) continue;
+              const pub = String(it.pubDate || '');
+              novos.push({
+                videoId: vid,
+                titulo: title,
+                data: formatIsoBr(pub),
+                ano: pub.slice(0, 4),
+                duracao: '',
+                playlist: classifyPlaylistQuick(title),
+                tema: 'geral',
+              });
             }
           }
         }
       }
+
+      if (novos.length > 0) {
+        setCatalog((prev) => {
+          const existingIds = new Set(novos.map((n) => n.videoId));
+          const merged = [...novos, ...prev.filter((p) => !existingIds.has(p.videoId))];
+          return merged;
+        });
+        setSincronizado(true);
+      }
     } catch {
-      // mantém o catálogo real pré-carregado silenciosamente
+      // mantém acervo de 508 cultos embutido!
     }
   }, []);
 
@@ -212,29 +203,56 @@ export default function VideosPlayScreen() {
     sincronizarCanal();
   }, [sincronizarCanal]);
 
+  const anosDisponiveis = useMemo(() => {
+    const set = new Set<string>();
+    catalog.forEach((c) => {
+      if (c.ano && /^202\d$/.test(c.ano)) set.add(c.ano);
+    });
+    return ['Todos', ...Array.from(set).sort((a, b) => b.localeCompare(a))];
+  }, [catalog]);
+
+  const playlistCounts = useMemo(() => {
+    const counts: Record<PlaylistKey, number> = {
+      todos: catalog.length,
+      domingos: 0,
+      quartas: 0,
+      'santa-ceia': 0,
+      festividades: 0,
+      conferencias: 0,
+      campanhas: 0,
+      louvor: 0,
+      especiais: 0,
+      salvos: salvos.length,
+    };
+    catalog.forEach((c) => {
+      counts[c.playlist] = (counts[c.playlist] || 0) + 1;
+    });
+    return counts;
+  }, [catalog, salvos.length]);
+
   const filtrados = useMemo(() => {
     const q = busca.trim().toLowerCase();
-    return videos.filter((v) => {
-      if (filtro === 'domingo' && !v.titulo.toLowerCase().includes('domingo') && !v.serie.toLowerCase().includes('domingo')) {
+    return catalog.filter((v) => {
+      if (playlist === 'salvos') {
+        if (!salvos.includes(v.videoId)) return false;
+      } else if (playlist !== 'todos' && v.playlist !== playlist) {
         return false;
       }
-      if (filtro === 'quarta' && !v.titulo.toLowerCase().includes('quarta')) {
-        return false;
-      }
-      if (filtro === 'palavra' && (v.titulo.toLowerCase().includes('domingo') || v.titulo.toLowerCase().includes('quarta'))) {
-        return false;
-      }
-      if (filtro === 'salvos' && !salvos.includes(v.videoId)) {
-        return false;
-      }
+      if (tema !== 'todos' && v.tema !== tema) return false;
+      if (ano !== 'Todos' && v.ano !== ano) return false;
       if (!q) return true;
       return (
         v.titulo.toLowerCase().includes(q) ||
-        v.serie.toLowerCase().includes(q) ||
-        v.data.toLowerCase().includes(q)
+        v.data.toLowerCase().includes(q) ||
+        v.ano.includes(q)
       );
     });
-  }, [videos, filtro, busca, salvos]);
+  }, [catalog, playlist, tema, ano, busca, salvos]);
+
+  // Reseta paginação quando muda filtro/busca
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [playlist, tema, ano, busca]);
 
   async function alternarSalvo(videoId: string) {
     const next = salvos.includes(videoId)
@@ -245,7 +263,7 @@ export default function VideosPlayScreen() {
       await AsyncStorage.setItem(SAVED_KEY, JSON.stringify(next));
     } catch {}
     showToast(
-      next.includes(videoId) ? 'Culto salvo nos seus favoritos!' : 'Removido dos salvos.',
+      next.includes(videoId) ? 'Culto salvo na playlist "Meus Salvos"!' : 'Removido dos salvos.',
       'info'
     );
   }
@@ -255,285 +273,343 @@ export default function VideosPlayScreen() {
       await AsyncStorage.setItem(`${NOTES_PREFIX}${currentVideoId}`, anotacao);
       const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       setSalvoEm(`Salvo às ${hora}`);
-      showToast('Anotações deste culto salvas no seu celular!', 'success');
+      showToast('Anotações deste culto salvas no seu aparelho!', 'success');
     } catch {
       showToast('Não foi possível salvar agora.', 'error');
     }
   }
 
-  function compartilharVideo(v: VideoPlayItem) {
+  function compartilharVideo(v: CultoCatalogItem) {
     const url = `https://www.youtube.com/watch?v=${v.videoId}`;
-    const msg = `🎬 *IBPM Carvalho Ramos — ${v.titulo}*\nAssista ao culto completo no canal oficial @ibpmcr:\n${url}`;
+    const msg = `🎬 *IBPM Carvalho Ramos — ${v.titulo}*\nAssista ao culto completo:\n${url}`;
     Linking.openURL(`https://wa.me/?text=${encodeURIComponent(msg)}`);
   }
 
-  const embedWebUrl = `https://www.youtube.com/embed/${currentVideoId}?rel=0&modestbranding=1&playsinline=1`;
+  const playlistAtual = PLAYLIST_DEFS.find((p) => p.key === playlist) || PLAYLIST_DEFS[0];
+  const temaAtual = THEME_DEFS.find((t) => t.key === tema) || THEME_DEFS[0];
   const isAtivoSalvo = salvos.includes(currentVideoId);
 
   return (
-    <ScreenContainer>
-      {/* PLAYER PRINCIPAL CONECTADO AO CANAL @IBPMCR */}
-      <View style={styles.streamHero}>
-        <View style={styles.streamTop}>
-          <View style={styles.streamBrand}>
-            <AppIcon name="logo-youtube" size={20} color="#EF4444" />
-            <Text style={styles.streamBrandText}>CULTOS • @IBPMCR</Text>
-          </View>
-          <View style={[styles.liveBadge, aoVivo && styles.liveBadgeActive]}>
-            <View style={[styles.liveDot, aoVivo && { backgroundColor: '#FFFFFF' }]} />
-            <Text style={styles.liveBadgeText}>
-              {aoVivo ? 'AO VIVO AGORA' : sincronizado ? 'CANAL CONECTADO' : 'OFICIAL @IBPMCR'}
+    <View style={styles.root}>
+      {/* PLAYER FIXO NO TOPO (NUNCA FECHA QUANDO VOCÊ ABRE A BÍBLIA OU ANOTAÇÕES EMBAIXO!) */}
+      <View style={styles.stickyPlayer}>
+        <YouTubeEmbedPlayer videoId={currentVideoId} title={ativo.titulo} style={styles.playerBox} />
+
+        <View style={styles.nowBar}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <View style={styles.metaLine}>
+              <View style={[styles.liveDot, aoVivo && { backgroundColor: '#EF4444' }]} />
+              <Text style={styles.nowMeta} numberOfLines={1}>
+                {aoVivo
+                  ? 'AO VIVO AGORA'
+                  : `${ativo.data}${ativo.duracao ? ` • ${ativo.duracao}` : ''} • ${
+                      sincronizado ? `${catalog.length} cultos` : 'Acervo @ibpmcr'
+                    }`}
+              </Text>
+            </View>
+            <Text style={styles.nowTitle} numberOfLines={1}>
+              {ativo.titulo}
             </Text>
           </View>
-        </View>
-
-        <View style={styles.playerWrap}>
-          {Platform.OS === 'web' ? (
-            React.createElement('iframe', {
-              key: currentVideoId,
-              src: embedWebUrl,
-              style: { width: '100%', height: '100%', border: 'none' },
-              allow:
-                'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen',
-              allowFullScreen: true,
-              title: ativo.titulo,
-            })
-          ) : (
-            <WebView
-              key={currentVideoId}
-              source={{ html: buildNativeYouTubeHtml(currentVideoId), baseUrl: YOUTUBE_ORIGIN }}
-              originWhitelist={['*']}
-              style={{ flex: 1, backgroundColor: '#000' }}
-              javaScriptEnabled
-              domStorageEnabled
-              allowsFullscreenVideo
-              allowsInlineMediaPlayback
-              mediaPlaybackRequiresUserAction={false}
-              mixedContentMode="compatibility"
-            />
-          )}
-        </View>
-
-        <View style={{ gap: 4 }}>
-          <Text style={styles.nowMeta}>
-            {ativo.serie} • {ativo.data}
-          </Text>
-          <Text style={styles.nowTitle}>{ativo.titulo}</Text>
-        </View>
-
-        {/* BARRA DE AÇÕES DO CULTO (SEM POLUIÇÃO) */}
-        <View style={styles.actionsRow}>
-          <TouchableOpacity
-            onPress={() => setShowNotes((s) => !s)}
-            style={[styles.actionBtn, showNotes && styles.actionBtnActive]}
-          >
-            <AppIcon name="document-text-outline" size={16} color="#FFF" />
-            <Text style={styles.actionBtnText}>{showNotes ? 'Fechar Notas' : 'Anotar'}</Text>
-          </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => alternarSalvo(currentVideoId)}
-            style={[styles.actionBtn, isAtivoSalvo && styles.actionBtnGold]}
+            style={[styles.iconCircle, isAtivoSalvo && { backgroundColor: colors.flameGold }]}
+            accessibilityLabel="Salvar culto"
           >
             <AppIcon name="star-outline" size={16} color={isAtivoSalvo ? '#171412' : '#FFF'} />
-            <Text style={[styles.actionBtnText, isAtivoSalvo && { color: '#171412' }]}>
-              {isAtivoSalvo ? 'Salvo' : 'Salvar'}
-            </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => router.push('/biblia')} style={styles.actionBtn}>
-            <AppIcon name="book-outline" size={16} color="#FFF" />
-            <Text style={styles.actionBtnText}>Bíblia</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity onPress={() => compartilharVideo(ativo)} style={styles.actionBtn}>
+          <TouchableOpacity
+            onPress={() => compartilharVideo(ativo)}
+            style={styles.iconCircle}
+            accessibilityLabel="Compartilhar culto"
+          >
             <AppIcon name="share-social-outline" size={16} color="#FFF" />
-            <Text style={styles.actionBtnText}>Enviar</Text>
           </TouchableOpacity>
         </View>
-
-        <TouchableOpacity
-          onPress={() => Linking.openURL(`https://www.youtube.com/watch?v=${currentVideoId}`)}
-          style={styles.ytFallbackLink}
-        >
-          <Text style={styles.ytFallbackText}>Prefere tela cheia no app do YouTube? Abrir vídeo →</Text>
-        </TouchableOpacity>
       </View>
 
-      {/* CADERNO DE ANOTAÇÕES DESTE CULTO */}
-      {showNotes ? (
-        <Card>
-          <View style={styles.rowBetween}>
-            <Badge label="Anotações deste Culto" tone="gold" />
-            {salvoEm ? <Text style={styles.savedMeta}>{salvoEm}</Text> : null}
-          </View>
-          <TextInput
-            value={anotacao}
-            onChangeText={setAnotacao}
-            placeholder="Anote versículos, frases marcantes e o que Deus falou com você nesta pregação..."
-            placeholderTextColor={colors.textMuted}
-            multiline
-            numberOfLines={5}
-            style={styles.notesInput}
-          />
-          <Button label="Salvar Anotações" icon="checkmark-done" variant="navy" onPress={salvarAnotacao} />
-        </Card>
-      ) : null}
+      {/* 3 UNDERLINE TABS LIMPAS ABAIXO DO VÍDEO: PLAYLISTS | BÍBLIA | ANOTAÇÕES */}
+      <UnderlineTabs<PlaySectionTab>
+        items={[
+          { key: 'playlists', label: `Playlists (${catalog.length})` },
+          { key: 'biblia', label: 'Bíblia', icon: 'book-outline' },
+          { key: 'anotacoes', label: 'Anotações', icon: 'document-text-outline' },
+        ]}
+        activeKey={sectionTab}
+        onChange={setSectionTab}
+      />
 
-      {/* BUSCA + FILTROS DOS CULTOS REAIS */}
-      <View style={styles.searchWrap}>
-        <AppIcon name="search" size={17} color={colors.textMuted} />
-        <TextInput
-          value={busca}
-          onChangeText={setBusca}
-          placeholder="Buscar culto ou pregação (Ex: Natal, Santa Ceia, Quarta)..."
-          placeholderTextColor={colors.textMuted}
-          style={styles.searchInput}
-        />
-      </View>
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-        {(
-          [
-            { id: 'todos', label: `Todos (${videos.length})` },
-            { id: 'domingo', label: 'Domingos' },
-            { id: 'quarta', label: 'Quartas' },
-            { id: 'palavra', label: 'Palavras & Louvor' },
-            { id: 'salvos', label: `⭐ Salvos (${salvos.length})` },
-          ] as const
-        ).map((f) => {
-          const active = filtro === f.id;
-          return (
-            <TouchableOpacity
-              key={f.id}
-              onPress={() => setFiltro(f.id)}
-              style={[styles.filterPill, active && styles.filterPillActive]}
-            >
-              <Text style={[styles.filterPillText, active && { color: '#FFF' }]}>{f.label}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-
-      {/* LISTA DE CULTOS DO CANAL @IBPMCR */}
-      <View style={styles.rowBetween}>
-        <Text style={styles.sectionTitle}>Últimos Cultos (@ibpmcr)</Text>
-        <TouchableOpacity onPress={() => Linking.openURL(`${CHURCH_INFO.youtubeUrl}/streams`)}>
-          <Text style={styles.linkText}>Canal completo →</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={{ gap: spacing.sm }}>
-        {filtrados.length === 0 ? (
+      {/* CONTEÚDO ABAIXO DO PLAYER (O VÍDEO CONTINUA TOCANDO NO TOPO!) */}
+      <ScreenContainer>
+        {sectionTab === 'biblia' ? (
+          <InlineBibleReader compact />
+        ) : sectionTab === 'anotacoes' ? (
           <Card>
-            <Text style={styles.rowSub}>
-              {filtro === 'salvos'
-                ? 'Você ainda não salvou nenhum culto. Toque em "Salvar" no player para guardar suas pregações favoritas!'
-                : 'Nenhum culto encontrado com esse filtro.'}
+            <View style={styles.rowBetween}>
+              <Badge label="Caderno deste Culto" tone="gold" />
+              {salvoEm ? <Text style={styles.savedMeta}>{salvoEm}</Text> : null}
+            </View>
+            <Text style={styles.noteContext} numberOfLines={2}>
+              {ativo.titulo}
             </Text>
+            <TextInput
+              value={anotacao}
+              onChangeText={setAnotacao}
+              placeholder="Anote versículos, revelações e pontos marcantes enquanto assiste..."
+              placeholderTextColor={colors.textMuted}
+              multiline
+              numberOfLines={6}
+              style={styles.notesInput}
+            />
+            <Button label="Salvar Anotações" icon="checkmark-done" variant="navy" onPress={salvarAnotacao} />
           </Card>
         ) : (
-          filtrados.map((v) => {
-            const isSelected = v.videoId === currentVideoId;
-            const thumb = `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`;
+          <>
+            {/* BUSCA EM TODOS OS 500+ CULTOS */}
+            <View style={styles.searchWrap}>
+              <AppIcon name="search" size={17} color={colors.textMuted} />
+              <TextInput
+                value={busca}
+                onChangeText={setBusca}
+                placeholder={`Buscar nos ${catalog.length} cultos (Ex: Santa Ceia, Família, 2025)...`}
+                placeholderTextColor={colors.textMuted}
+                style={styles.searchInput}
+              />
+            </View>
+
+            {/* 2 SELETORES DROPDOWN COMPACTOS (ZERO PAREDE DE BOTÕES SOLTOS!) */}
+            <View style={styles.dropdownPair}>
+              <TouchableOpacity
+                onPress={() => setPlaylistModal(true)}
+                style={[styles.dropdownBtn, playlist !== 'todos' && styles.dropdownBtnActive]}
+              >
+                <Text
+                  style={[styles.dropdownBtnText, playlist !== 'todos' && { color: '#FFF' }]}
+                  numberOfLines={1}
+                >
+                  {playlistAtual.emoji} {playlistAtual.label} ▾
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setTemaModal(true)}
+                style={[
+                  styles.dropdownBtn,
+                  (tema !== 'todos' || ano !== 'Todos') && styles.dropdownBtnActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.dropdownBtnText,
+                    (tema !== 'todos' || ano !== 'Todos') && { color: '#FFF' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {tema !== 'todos' ? temaAtual.label : ano !== 'Todos' ? `Ano ${ano}` : 'Tema / Ano'} ▾
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.rowBetween}>
+              <Text style={styles.countLabel}>
+                Exibindo {Math.min(visibleCount, filtrados.length)} de {filtrados.length} cultos
+              </Text>
+              {playlist !== 'todos' || tema !== 'todos' || ano !== 'Todos' || busca ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    setPlaylist('todos');
+                    setTema('todos');
+                    setAno('Todos');
+                    setBusca('');
+                  }}
+                >
+                  <Text style={styles.clearLink}>Limpar filtros</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
+            {/* LISTA PAGINADA DOS 500+ CULTOS REAIS */}
+            <View style={{ gap: spacing.xs }}>
+              {filtrados.length === 0 ? (
+                <Card>
+                  <Text style={styles.rowSub}>
+                    {playlist === 'salvos'
+                      ? 'Nenhum culto salvo ainda. Toque na estrela ⭐ ao lado do vídeo para salvar seus cultos favoritos.'
+                      : 'Nenhum culto encontrado com esse filtro.'}
+                  </Text>
+                </Card>
+              ) : (
+                filtrados.slice(0, visibleCount).map((v) => {
+                  const isSelected = v.videoId === currentVideoId;
+                  const thumb = `https://i.ytimg.com/vi/${v.videoId}/mqdefault.jpg`;
+                  return (
+                    <TouchableOpacity
+                      key={v.videoId}
+                      activeOpacity={0.85}
+                      onPress={() => {
+                        setAoVivo(false);
+                        setAtivo(v);
+                      }}
+                      style={[styles.videoRow, isSelected && styles.videoRowActive]}
+                    >
+                      <View style={styles.thumbWrap}>
+                        <Image source={{ uri: thumb }} style={styles.thumbImg} resizeMode="cover" />
+                        {v.duracao ? (
+                          <View style={styles.durPill}>
+                            <Text style={styles.durText}>{v.duracao}</Text>
+                          </View>
+                        ) : null}
+                        {isSelected ? (
+                          <View style={styles.playingBadge}>
+                            <Text style={styles.playingBadgeText}>TOCANDO</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <View style={{ flex: 1, gap: 3 }}>
+                        <Text style={styles.rowSeries}>
+                          {PLAYLIST_DEFS.find((p) => p.key === v.playlist)?.label || 'Culto'} • {v.data}
+                        </Text>
+                        <Text style={styles.rowTitle} numberOfLines={2}>
+                          {v.titulo}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })
+              )}
+            </View>
+
+            {visibleCount < filtrados.length ? (
+              <Button
+                label={`Carregar mais cultos (${filtrados.length - visibleCount} restantes)`}
+                variant="outline"
+                onPress={() => setVisibleCount((c) => c + PAGE_SIZE)}
+              />
+            ) : null}
+          </>
+        )}
+      </ScreenContainer>
+
+      {/* MODAL PLAYLISTS OFICIAIS */}
+      <AppModal visible={playlistModal} title="Playlists da IBPMCR" onClose={() => setPlaylistModal(false)}>
+        <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: 6 }}>
+          {PLAYLIST_DEFS.map((p) => {
+            const active = playlist === p.key;
             return (
               <TouchableOpacity
-                key={v.id}
-                activeOpacity={0.86}
+                key={p.key}
                 onPress={() => {
-                  setAoVivo(false);
-                  setAtivo(v);
+                  setPlaylist(p.key);
+                  setPlaylistModal(false);
                 }}
-                style={[styles.videoRow, isSelected && styles.videoRowActive]}
-                accessibilityRole="button"
+                style={[styles.modalRow, active && styles.modalRowActive]}
               >
-                <View style={styles.thumbWrap}>
-                  <Image source={{ uri: thumb }} style={styles.thumbImg} resizeMode="cover" />
-                  {isSelected ? (
-                    <View style={styles.playingBadge}>
-                      <Text style={styles.playingBadgeText}>TOCANDO</Text>
-                    </View>
-                  ) : null}
-                </View>
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Text style={styles.rowSeries}>
-                    {v.serie} • {v.data}
-                  </Text>
-                  <Text style={styles.rowTitle} numberOfLines={2}>
-                    {v.titulo}
-                  </Text>
-                </View>
+                <Text style={[styles.modalRowText, active && { color: '#FFF' }]}>
+                  {p.emoji} {p.label}
+                </Text>
+                <Badge label={String(playlistCounts[p.key] || 0)} tone={active ? 'gold' : 'blue'} />
               </TouchableOpacity>
             );
-          })
-        )}
-      </View>
-    </ScreenContainer>
+          })}
+        </ScrollView>
+      </AppModal>
+
+      {/* MODAL TEMAS BÍBLICOS & ANO */}
+      <AppModal visible={temaModal} title="Filtrar por Tema ou Ano" onClose={() => setTemaModal(false)}>
+        <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: spacing.md }}>
+          <View style={{ gap: 6 }}>
+            <Text style={styles.modalSubHead}>TEMAS DAS MENSAGENS</Text>
+            {THEME_DEFS.map((t) => {
+              const active = tema === t.key;
+              return (
+                <TouchableOpacity
+                  key={t.key}
+                  onPress={() => {
+                    setTema(t.key);
+                    setTemaModal(false);
+                  }}
+                  style={[styles.modalRow, active && styles.modalRowActive]}
+                >
+                  <Text style={[styles.modalRowText, active && { color: '#FFF' }]}>{t.label}</Text>
+                  {active ? <AppIcon name="checkmark-circle" size={18} color="#FFF" /> : null}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <View style={{ gap: 6 }}>
+            <Text style={styles.modalSubHead}>ANO DO CULTO</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {anosDisponiveis.map((y) => {
+                const active = ano === y;
+                return (
+                  <TouchableOpacity
+                    key={y}
+                    onPress={() => {
+                      setAno(y);
+                      setTemaModal(false);
+                    }}
+                    style={[styles.yearChip, active && styles.yearChipActive]}
+                  >
+                    <Text style={[styles.yearChipText, active && { color: '#FFF' }]}>{y}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        </ScrollView>
+      </AppModal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  streamHero: {
+  root: { flex: 1, backgroundColor: colors.bg },
+  stickyPlayer: {
     backgroundColor: colors.navyDark,
-    borderRadius: radius.xl,
-    padding: spacing.lg,
-    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
+    gap: spacing.xs,
   },
-  streamTop: {
+  playerBox: {
+    maxHeight: 225,
+    alignSelf: 'center',
+    maxWidth: 640,
+  },
+  nowBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  streamBrand: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  streamBrandText: { color: colors.textInverse, fontSize: 12, fontWeight: '800', letterSpacing: 1 },
-  liveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.full,
-  },
-  liveBadgeActive: { backgroundColor: colors.heartRed },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#22C55E' },
-  liveBadgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
-  playerWrap: {
+    gap: spacing.xs,
+    maxWidth: 640,
     width: '100%',
-    aspectRatio: 16 / 9,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-    backgroundColor: '#000',
+    alignSelf: 'center',
   },
-  nowMeta: { fontSize: 11, fontWeight: '700', color: colors.flameGold },
-  nowTitle: { fontFamily: fonts.serif, fontSize: 20, lineHeight: 26, fontWeight: '700', color: colors.textInverse },
-  actionsRow: { flexDirection: 'row', gap: 6 },
-  actionBtn: {
-    flex: 1,
-    flexDirection: 'row',
+  metaLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#22C55E' },
+  nowMeta: { fontSize: 10.5, fontWeight: '700', color: colors.flameGold },
+  nowTitle: { fontFamily: fonts.serif, fontSize: 15.5, fontWeight: '700', color: colors.textInverse },
+  iconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+    backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 9,
-    borderRadius: radius.md,
-    backgroundColor: 'rgba(255,255,255,0.12)',
   },
-  actionBtnActive: { backgroundColor: colors.heartRed },
-  actionBtnGold: { backgroundColor: colors.flameGold },
-  actionBtnText: { fontSize: 11.5, fontWeight: '700', color: '#FFFFFF' },
-  ytFallbackLink: { alignSelf: 'center', paddingTop: 2 },
-  ytFallbackText: { fontSize: 11.5, color: colors.textInverseSoft, textDecorationLine: 'underline' },
 
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   savedMeta: { fontSize: 11, fontWeight: '700', color: colors.success },
+  noteContext: { fontSize: 12.5, fontWeight: '700', color: colors.textPrimary },
   notesInput: {
     backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
     borderColor: colors.borderStrong,
     borderRadius: radius.md,
     padding: spacing.md,
-    minHeight: 110,
+    minHeight: 120,
     textAlignVertical: 'top',
     fontSize: 14,
     color: colors.textPrimary,
@@ -549,52 +625,85 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   searchInput: { flex: 1, paddingVertical: 10, fontSize: 13.5, color: colors.textPrimary },
-  filterRow: { gap: 6, paddingVertical: 2 },
-  filterPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.full,
+  dropdownPair: { flexDirection: 'row', gap: spacing.xs },
+  dropdownBtn: {
+    flex: 1,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.borderStrong,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 10,
+    alignItems: 'center',
   },
-  filterPillActive: { backgroundColor: colors.heartRed, borderColor: colors.heartRed },
-  filterPillText: { fontSize: 12.5, fontWeight: '700', color: colors.textSecondary },
-  sectionTitle: { fontSize: 17, fontWeight: '800', color: colors.textPrimary },
-  linkText: { fontSize: 12.5, fontWeight: '700', color: colors.heartRed },
+  dropdownBtnActive: { backgroundColor: colors.heartRed, borderColor: colors.heartRed },
+  dropdownBtnText: { fontSize: 12.5, fontWeight: '700', color: colors.textPrimary },
+  countLabel: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
+  clearLink: { fontSize: 12, fontWeight: '800', color: colors.heartRed },
+
   videoRow: {
     flexDirection: 'row',
-    gap: spacing.md,
+    gap: spacing.sm,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.lg,
-    padding: spacing.sm,
+    padding: 8,
     alignItems: 'center',
   },
-  videoRowActive: {
-    borderColor: colors.heartRed,
-    backgroundColor: colors.heartRedSoft,
-  },
+  videoRowActive: { borderColor: colors.heartRed, backgroundColor: colors.heartRedSoft },
   thumbWrap: {
-    width: 124,
-    height: 74,
+    width: 118,
+    height: 68,
     borderRadius: radius.md,
     overflow: 'hidden',
     backgroundColor: '#111',
   },
   thumbImg: { width: '100%', height: '100%' },
-  playingBadge: {
+  durPill: {
     position: 'absolute',
-    left: 6,
-    bottom: 6,
-    backgroundColor: colors.heartRed,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    right: 4,
+    bottom: 4,
+    backgroundColor: 'rgba(0,0,0,0.78)',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
     borderRadius: 4,
   },
-  playingBadgeText: { color: '#FFF', fontSize: 9, fontWeight: '800', letterSpacing: 0.5 },
+  durText: { color: '#FFF', fontSize: 9.5, fontWeight: '700' },
+  playingBadge: {
+    position: 'absolute',
+    left: 4,
+    top: 4,
+    backgroundColor: colors.heartRed,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  playingBadgeText: { color: '#FFF', fontSize: 8.5, fontWeight: '800' },
   rowSeries: { fontSize: 10.5, fontWeight: '800', color: colors.flameText },
-  rowTitle: { fontSize: 13.5, fontWeight: '800', color: colors.textPrimary, lineHeight: 18 },
+  rowTitle: { fontSize: 13, fontWeight: '800', color: colors.textPrimary, lineHeight: 17 },
   rowSub: { fontSize: 12.5, color: colors.textSecondary, lineHeight: 18 },
+
+  modalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceAlt,
+  },
+  modalRowActive: { backgroundColor: colors.heartRed },
+  modalRowText: { fontSize: 13.5, fontWeight: '700', color: colors.textPrimary },
+  modalSubHead: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, color: colors.textMuted },
+  yearChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  yearChipActive: { backgroundColor: colors.navy, borderColor: colors.navy },
+  yearChipText: { fontSize: 12.5, fontWeight: '700', color: colors.textPrimary },
 });

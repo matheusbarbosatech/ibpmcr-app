@@ -13,6 +13,7 @@ import {
   ErrorState,
   useToast,
 } from '../../components/ui';
+import { UnderlineTabs } from '../../components/ui/UnderlineTabs';
 import { colors, spacing, radius, typography, fonts } from '../../theme/tokens';
 
 interface PedidoOracao {
@@ -212,29 +213,18 @@ export default function OracaoScreen() {
   }
 
   return (
-    <ScreenContainer>
-      {/* ABAS INTERNAS */}
-      <View style={styles.subTabsRow}>
-        {(
-          [
-            { k: 'refugio', l: 'Refúgio 1-Toque' },
-            { k: 'mural', l: 'Mural de Clamor' },
-            { k: 'testemunhos', l: 'Testemunhos' },
-            { k: 'gabinete', l: 'Gabinete' },
-          ] as Array<{ k: OracaoTab; l: string }>
-        ).map((t) => {
-          const active = subTab === t.k;
-          return (
-            <TouchableOpacity
-              key={t.k}
-              onPress={() => setSubTab(t.k)}
-              style={[styles.subTabPill, active && styles.subTabPillActive]}
-            >
-              <Text style={[styles.subTabText, active && styles.subTabTextActive]}>{t.l}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <UnderlineTabs<OracaoTab>
+        items={[
+          { key: 'refugio', label: 'Refúgio' },
+          { key: 'mural', label: 'Mural' },
+          { key: 'testemunhos', label: 'Testemunhos' },
+          { key: 'gabinete', label: 'Gabinete' },
+        ]}
+        activeKey={subTab}
+        onChange={setSubTab}
+      />
+      <ScreenContainer>
 
       {/* 1. REFÚGIO SILENCIOSO (ACOLHIMENTO ANÔNIMO 1-CLIQUE) */}
       {subTab === 'refugio' ? (
@@ -556,7 +546,8 @@ export default function OracaoScreen() {
           />
         </Card>
       ) : null}
-    </ScreenContainer>
+      </ScreenContainer>
+    </View>
   );
 }
 

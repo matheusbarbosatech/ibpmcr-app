@@ -45,7 +45,15 @@ export default function RootLayout() {
           <Stack.Screen name="cantina" options={{ title: 'Cantina de Hoje' }} />
           <Stack.Screen name="loja" options={{ title: 'Lojinha, EBD & Bazar' }} />
           <Stack.Screen name="buscar" options={{ title: 'Buscar no App' }} />
-          <Stack.Screen name="comunidade" options={{ title: 'Comunidade, Missões & Rifas' }} />
+          <Stack.Screen name="comunidade" options={{ title: 'Comunidade & Missões' }} />
+          <Stack.Screen name="oracao-igreja" options={{ title: 'Oração & Refúgio' }} />
+          <Stack.Screen name="rcas" options={{ title: 'RCAs — Células nos Bairros' }} />
+          <Stack.Screen name="agenda-igreja" options={{ title: 'Agenda & Eventos' }} />
+          <Stack.Screen name="jogos-igreja" options={{ title: 'Jogos Bíblicos & Salinha Kids' }} />
+          <Stack.Screen name="profissionais" options={{ title: 'Guia de Profissionais' }} />
+          <Stack.Screen name="missoes" options={{ title: 'Missões & Ação Social' }} />
+          <Stack.Screen name="batismo" options={{ title: 'Trilha de Batismo' }} />
+          <Stack.Screen name="rifas" options={{ title: 'Rifas Solidárias' }} />
           <Stack.Screen name="checkin-kids" options={{ title: 'Check-in Seguro • Salinha Kids' }} />
           <Stack.Screen name="modo-culto" options={{ title: 'Modo Culto • Domingo' }} />
           <Stack.Screen name="louvor" options={{ title: 'Letras do Louvor & Harpa' }} />

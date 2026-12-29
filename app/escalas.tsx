@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, Linking, StyleSheet } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { CHURCH_INFO, buildWhatsAppUrl } from '../lib/churchConfig';
-import { AppIcon, ScreenContainer, Card, Badge, Button, useToast } from '../components/ui';
+import { AppIcon, ScreenContainer, Card, Badge, Button, AppModal, useToast } from '../components/ui';
 import { colors, spacing, radius, typography, fonts } from '../theme/tokens';
 
 const ESCALAS_LOCAL_KEY = 'ibpmcr_escalas_status_v1';
@@ -71,6 +71,7 @@ const MINISTERIOS = ['Todos', 'Salinha Kids', 'Louvor', 'Mídia & LIBRAS', 'Rece
 export default function EscalasScreen() {
   const { showToast } = useToast();
   const [filtro, setFiltro] = useState('Todos');
+  const [filtroOpen, setFiltroOpen] = useState(false);
   const [escalas, setEscalas] = useState<EscalaRow[]>(SEED_ESCALAS);
 
   const carregar = useCallback(async () => {
@@ -139,17 +140,43 @@ export default function EscalasScreen() {
         </Text>
       </View>
 
-      <View style={styles.chipRow}>
-        {MINISTERIOS.map((m) => (
-          <TouchableOpacity
-            key={m}
-            onPress={() => setFiltro(m)}
-            style={[styles.chip, filtro === m && styles.chipActive]}
-          >
-            <Text style={[styles.chipText, filtro === m && { color: '#FFFFFF' }]}>{m}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      {/* FILTRO COMPACTO EM DROPDOWN (ZERO PAREDE DE 6 BOTÕES SOLTOS!) */}
+      <TouchableOpacity
+        onPress={() => setFiltroOpen(true)}
+        style={styles.dropdownBar}
+        accessibilityRole="button"
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <AppIcon name="clipboard-outline" size={16} color={colors.heartRed} />
+          <Text style={styles.dropdownText}>Ministério: {filtro}</Text>
+        </View>
+        <Text style={styles.dropdownAction}>Alterar ▾</Text>
+      </TouchableOpacity>
+
+      <AppModal
+        visible={filtroOpen}
+        title="Filtrar por Ministério"
+        onClose={() => setFiltroOpen(false)}
+      >
+        <View style={{ gap: 6 }}>
+          {MINISTERIOS.map((m) => {
+            const active = filtro === m;
+            return (
+              <TouchableOpacity
+                key={m}
+                onPress={() => {
+                  setFiltro(m);
+                  setFiltroOpen(false);
+                }}
+                style={[styles.modalItem, active && styles.modalItemActive]}
+              >
+                <Text style={[styles.modalItemText, active && { color: '#FFFFFF' }]}>{m}</Text>
+                {active ? <AppIcon name="checkmark-circle" size={18} color="#FFFFFF" /> : null}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </AppModal>
 
       <View style={{ gap: spacing.md }}>
         {filtradas.map((e) => {
@@ -204,17 +231,29 @@ const styles = StyleSheet.create({
   hero: { backgroundColor: colors.navyDark, borderRadius: radius.xl, padding: spacing.lg, gap: spacing.sm },
   heroTitle: { fontFamily: fonts.serif, fontSize: 26, fontWeight: '600', color: colors.textInverse },
   heroSub: { fontSize: 13, color: colors.textInverseSoft, lineHeight: 20 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radius.full,
+  dropdownBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 13,
   },
-  chipActive: { backgroundColor: colors.heartRed, borderColor: colors.heartRedDark },
-  chipText: { fontSize: 12, fontWeight: '700', color: colors.textPrimary },
+  dropdownText: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+  dropdownAction: { fontSize: 12.5, fontWeight: '800', color: colors.heartRed },
+  modalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceAlt,
+  },
+  modalItemActive: { backgroundColor: colors.heartRed },
+  modalItemText: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
   title: { ...typography.h3, color: colors.textPrimary },
   meta: { fontSize: 13, color: colors.textSecondary },

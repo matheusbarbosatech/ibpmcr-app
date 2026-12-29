@@ -1,10 +1,10 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { AppIcon, AppIconName, ScreenContainer, Badge } from '../../components/ui';
+import { AppIcon, AppIconName, ScreenContainer } from '../../components/ui';
 import { colors, spacing, radius, fonts } from '../../theme/tokens';
 
-interface HubAction {
+interface GridTile {
   id: string;
   titulo: string;
   subtitulo: string;
@@ -12,231 +12,262 @@ interface HubAction {
   iconColor: string;
   iconBg: string;
   route: string;
-  badge?: string;
 }
 
-interface HubSection {
-  titulo: string;
-  itens: HubAction[];
-}
-
-const SECTIONS: HubSection[] = [
+const GRID_TILES: GridTile[] = [
   {
-    titulo: 'Vida Espiritual & Cuidado',
-    itens: [
-      {
-        id: 'oracao',
-        titulo: 'Pedidos de Oração & Gabinete',
-        subtitulo: 'Mural "Estou orando", pedido sigiloso ao Pastor e agendamento.',
-        icon: 'heart',
-        iconColor: colors.heartRed,
-        iconBg: colors.heartRedSoft,
-        route: '/oracao',
-      },
-      {
-        id: 'rcas',
-        titulo: 'RCAs — Células nos Bairros',
-        subtitulo: 'Encontre uma Reunião de Corações Ardentes perto de casa.',
-        icon: 'people',
-        iconColor: colors.navy,
-        iconBg: colors.surfaceAlt,
-        route: '/celulas',
-      },
-      {
-        id: 'agenda',
-        titulo: 'Agenda, Eventos & Face a Face',
-        subtitulo: 'Programação da semana, retiro Sítio Peniel e inscrições.',
-        icon: 'calendar',
-        iconColor: colors.flameText,
-        iconBg: colors.flameSoft,
-        route: '/agenda',
-      },
-      {
-        id: 'sou-novo',
-        titulo: 'Sou Novo na IBPMCR',
-        subtitulo: 'Deixe seu contato para receber acolhimento da igreja.',
-        icon: 'hand-left',
-        iconColor: colors.success,
-        iconBg: '#DCFCE7',
-        route: '/sou-novo',
-      },
-    ],
+    id: 'rcas',
+    titulo: 'RCAs / Células',
+    subtitulo: 'Grupos nos lares',
+    icon: 'heart',
+    iconColor: colors.heartRed,
+    iconBg: colors.heartRedSoft,
+    route: '/rcas',
   },
   {
-    titulo: 'Dia de Culto & Serviços',
-    itens: [
-      {
-        id: 'modo-culto',
-        titulo: 'Modo Culto de Domingo',
-        subtitulo: 'Bíblia, Louvor, Anotações, Cantina e Decisão num só lugar.',
-        icon: 'flame',
-        iconColor: colors.heartRed,
-        iconBg: colors.heartRedSoft,
-        route: '/modo-culto',
-        badge: 'Culto',
-      },
-      {
-        id: 'cantina',
-        titulo: 'Cantina Expressa (R$ 8)',
-        subtitulo: 'Reserve seu salgado/refri sem fila e retire com senha.',
-        icon: 'restaurant-outline',
-        iconColor: colors.heartRed,
-        iconBg: colors.heartRedSoft,
-        route: '/cantina',
-      },
-      {
-        id: 'loja',
-        titulo: 'Lojinha, Revistas EBD & Bazar',
-        subtitulo: 'Camisas da igreja, material didático e bazar solidário.',
-        icon: 'bag-handle-outline',
-        iconColor: colors.navy,
-        iconBg: colors.surfaceAlt,
-        route: '/loja',
-      },
-      {
-        id: 'louvor',
-        titulo: 'Louvores da IBPMCR (2026)',
-        subtitulo: 'Repertório real dos cultos de 2026 + hinos da Harpa Cristã.',
-        icon: 'musical-notes-outline',
-        iconColor: colors.flameText,
-        iconBg: colors.flameSoft,
-        route: '/louvor',
-      },
-    ],
+    id: 'cantina',
+    titulo: 'Cantina R$ 8',
+    subtitulo: 'Pedir sem fila',
+    icon: 'restaurant-outline',
+    iconColor: colors.heartRed,
+    iconBg: colors.heartRedSoft,
+    route: '/cantina',
   },
   {
-    titulo: 'Família, Crianças & Ação Social',
-    itens: [
-      {
-        id: 'checkin-kids',
-        titulo: 'Salinha Kids — Check-in Seguro',
-        subtitulo: 'Cadastre seus filhos e gere código seguro de retirada.',
-        icon: 'shield-checkmark-outline',
-        iconColor: colors.success,
-        iconBg: '#DCFCE7',
-        route: '/checkin-kids',
-      },
-      {
-        id: 'jogos',
-        titulo: 'Jogos Bíblicos & Salinha Kids',
-        subtitulo: 'Termo Bíblico, Quiz EBD e jogos educativos para 3–10 anos.',
-        icon: 'game-controller-outline',
-        iconColor: colors.flameText,
-        iconBg: colors.flameSoft,
-        route: '/jogos',
-        badge: 'Família',
-      },
-      {
-        id: 'comunidade',
-        titulo: 'Guia de Profissionais, Missões & Rifas',
-        subtitulo: 'Irmãos empreendedores, Sopão, Missões Piauí e Achados.',
-        icon: 'briefcase-outline',
-        iconColor: colors.navy,
-        iconBg: colors.surfaceAlt,
-        route: '/comunidade',
-      },
-      {
-        id: 'escalas',
-        titulo: 'Escalas de Voluntários',
-        subtitulo: 'Confira e confirme sua escala nos ministérios da igreja.',
-        icon: 'clipboard-outline',
-        iconColor: colors.navy,
-        iconBg: colors.surfaceAlt,
-        route: '/escalas',
-      },
-    ],
+    id: 'loja',
+    titulo: 'Lojinha & Bazar',
+    subtitulo: 'Camisas e EBD',
+    icon: 'bag-handle-outline',
+    iconColor: colors.navy,
+    iconBg: colors.surfaceAlt,
+    route: '/loja',
+  },
+  {
+    id: 'kids',
+    titulo: 'Salinha Kids',
+    subtitulo: 'Check-in seguro',
+    icon: 'shield-checkmark-outline',
+    iconColor: colors.success,
+    iconBg: '#DCFCE7',
+    route: '/checkin-kids',
+  },
+  {
+    id: 'louvor',
+    titulo: 'Louvores 2026',
+    subtitulo: 'Letras e player',
+    icon: 'musical-notes-outline',
+    iconColor: colors.flameText,
+    iconBg: colors.flameSoft,
+    route: '/louvor',
+  },
+  {
+    id: 'profissionais',
+    titulo: 'Profissionais',
+    subtitulo: 'Guia da igreja',
+    icon: 'briefcase-outline',
+    iconColor: colors.navy,
+    iconBg: colors.surfaceAlt,
+    route: '/profissionais',
+  },
+  {
+    id: 'missoes',
+    titulo: 'Missões & Social',
+    subtitulo: 'Sopão e Piauí',
+    icon: 'globe-outline',
+    iconColor: colors.success,
+    iconBg: '#DCFCE7',
+    route: '/missoes',
+  },
+  {
+    id: 'batismo',
+    titulo: 'Batismo',
+    subtitulo: 'Trilha 4 passos',
+    icon: 'sparkles-outline',
+    iconColor: colors.flameText,
+    iconBg: colors.flameSoft,
+    route: '/batismo',
+  },
+  {
+    id: 'escalas',
+    titulo: 'Escalas',
+    subtitulo: 'Voluntários',
+    icon: 'clipboard-outline',
+    iconColor: colors.navy,
+    iconBg: colors.surfaceAlt,
+    route: '/escalas',
+  },
+  {
+    id: 'jogos',
+    titulo: 'Jogos Bíblicos',
+    subtitulo: 'Família & Kids',
+    icon: 'game-controller-outline',
+    iconColor: colors.flameText,
+    iconBg: colors.flameSoft,
+    route: '/jogos-igreja',
+  },
+  {
+    id: 'rifas',
+    titulo: 'Rifas Solidárias',
+    subtitulo: 'Apoie o Retiro',
+    icon: 'ticket-outline',
+    iconColor: colors.heartRed,
+    iconBg: colors.heartRedSoft,
+    route: '/rifas',
+  },
+  {
+    id: 'sou-novo',
+    titulo: 'Sou Novo Aqui',
+    subtitulo: 'Quero conhecer',
+    icon: 'hand-left',
+    iconColor: colors.success,
+    iconBg: '#DCFCE7',
+    route: '/sou-novo',
   },
 ];
 
 /**
- * Guia Limpo da Igreja (Padrão PIB Curitiba / Church Center):
- * Zero sub-abas dentro de sub-abas — cada recurso abre em 1 toque na sua tela limpa!
+ * Nova Aba "Igreja" (v3.5) — 100% em rotas Stack nativas:
+ * Tocar em qualquer card abre instantaneamente e clicar em "← Voltar" SEMPRE retorna direto para "Igreja"!
  */
 export default function IgrejaHubScreen() {
   const router = useRouter();
 
   return (
     <ScreenContainer>
-      <View style={styles.headerBlock}>
-        <Text style={styles.pageTitle}>Vida da Igreja</Text>
-        <Text style={styles.pageSub}>
-          Tudo da IBPM Carvalho Ramos organizado por tema para você encontrar em 1 toque.
-        </Text>
+      {/* 2 CARDS DESTAQUE NO TOPO (PADRÃO VISUAL APROVADO) */}
+      <View style={styles.featuredRow}>
+        <TouchableOpacity
+          activeOpacity={0.88}
+          onPress={() => router.push('/oracao-igreja')}
+          style={[styles.featuredCard, styles.featuredCrimson]}
+          accessibilityRole="button"
+        >
+          <View style={styles.featuredIconWrap}>
+            <AppIcon name="heart" size={22} color="#FFFFFF" />
+          </View>
+          <Text style={styles.featuredTitle}>Oração &amp;{'\n'}Refúgio</Text>
+          <Text style={styles.featuredSub}>Mural, sigilo e gabinete</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.88}
+          onPress={() => router.push('/agenda-igreja')}
+          style={[styles.featuredCard, styles.featuredObsidian]}
+          accessibilityRole="button"
+        >
+          <View style={[styles.featuredIconWrap, { backgroundColor: 'rgba(201,150,59,0.22)' }]}>
+            <AppIcon name="calendar" size={22} color={colors.flameGold} />
+          </View>
+          <Text style={styles.featuredTitle}>Agenda &amp;{'\n'}Eventos</Text>
+          <Text style={styles.featuredSub}>Cultos e Face a Face</Text>
+        </TouchableOpacity>
       </View>
 
-      {SECTIONS.map((sec) => (
-        <View key={sec.titulo} style={styles.sectionBlock}>
-          <Text style={styles.sectionTitle}>{sec.titulo}</Text>
-          <View style={styles.cardGroup}>
-            {sec.itens.map((item, idx) => (
-              <TouchableOpacity
-                key={item.id}
-                activeOpacity={0.78}
-                onPress={() => router.push(item.route as any)}
-                style={[styles.rowItem, idx < sec.itens.length - 1 && styles.rowDivider]}
-                accessibilityRole="button"
-              >
-                <View style={[styles.iconBox, { backgroundColor: item.iconBg }]}>
-                  <AppIcon name={item.icon} size={20} color={item.iconColor} />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <View style={styles.titleLine}>
-                    <Text style={styles.itemTitle}>{item.titulo}</Text>
-                    {item.badge ? <Badge label={item.badge} tone="gold" /> : null}
-                  </View>
-                  <Text style={styles.itemSub} numberOfLines={2}>
-                    {item.subtitulo}
-                  </Text>
-                </View>
-                <AppIcon name="arrow-forward" size={16} color={colors.textMuted} />
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-      ))}
+      {/* GRADE LIMPA DE 2 COLUNAS — CADA CARD ABRE SUA PRÓPRIA TELA DIRETA */}
+      <View style={styles.gridWrap}>
+        {GRID_TILES.map((tile) => (
+          <TouchableOpacity
+            key={tile.id}
+            activeOpacity={0.82}
+            onPress={() => router.push(tile.route as any)}
+            style={styles.tileCard}
+            accessibilityRole="button"
+          >
+            <View style={styles.tileTopRow}>
+              <View style={[styles.tileIconBox, { backgroundColor: tile.iconBg }]}>
+                <AppIcon name={tile.icon} size={19} color={tile.iconColor} />
+              </View>
+              <AppIcon name="arrow-forward" size={14} color={colors.textMuted} />
+            </View>
+            <View style={{ gap: 2 }}>
+              <Text style={styles.tileTitle} numberOfLines={1}>
+                {tile.titulo}
+              </Text>
+              <Text style={styles.tileSub} numberOfLines={1}>
+                {tile.subtitulo}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        ))}
+      </View>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  headerBlock: { gap: 4, paddingTop: 2 },
-  pageTitle: { fontFamily: fonts.serif, fontSize: 26, fontWeight: '700', color: colors.textPrimary },
-  pageSub: { fontSize: 13, color: colors.textSecondary, lineHeight: 19 },
-  sectionBlock: { gap: spacing.xs },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.7,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-    paddingLeft: 4,
+  featuredRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
   },
-  cardGroup: {
-    backgroundColor: colors.surface,
+  featuredCard: {
+    flex: 1,
     borderRadius: radius.xl,
+    padding: spacing.lg,
+    gap: spacing.xs,
+    minHeight: 136,
+    justifyContent: 'space-between',
+  },
+  featuredCrimson: {
+    backgroundColor: colors.heartRed,
+  },
+  featuredObsidian: {
+    backgroundColor: colors.navyDark,
+    borderWidth: 1,
+    borderColor: 'rgba(201, 150, 59, 0.35)',
+  },
+  featuredIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  featuredTitle: {
+    fontFamily: fonts.serif,
+    fontSize: 19,
+    lineHeight: 23,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    marginTop: 4,
+  },
+  featuredSub: {
+    fontSize: 11.5,
+    color: 'rgba(255,255,255,0.78)',
+  },
+  gridWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  tileCard: {
+    width: '48.2%',
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    overflow: 'hidden',
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    gap: spacing.sm,
   },
-  rowItem: {
+  tileTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 14,
+    justifyContent: 'space-between',
   },
-  rowDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  iconBox: {
-    width: 42,
-    height: 42,
+  tileIconBox: {
+    width: 36,
+    height: 36,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  itemTitle: { fontSize: 14.5, fontWeight: '800', color: colors.textPrimary },
-  itemSub: { fontSize: 12, color: colors.textSecondary, lineHeight: 17 },
+  tileTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.textPrimary,
+  },
+  tileSub: {
+    fontSize: 11.5,
+    color: colors.textSecondary,
+  },
 });

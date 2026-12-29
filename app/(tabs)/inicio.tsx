@@ -85,7 +85,7 @@ const QUICK_SHORTCUTS: Array<{
   route: string;
 }> = [
   { id: 'modo-culto', label: 'Modo Culto', icon: 'flame', color: colors.heartRed, route: '/modo-culto' },
-  { id: 'oracao', label: 'Oração', icon: 'heart', color: colors.heartRed, route: '/oracao' },
+  { id: 'oracao', label: 'Oração', icon: 'heart', color: colors.heartRed, route: '/oracao-igreja' },
   { id: 'cantina', label: 'Cantina', icon: 'restaurant-outline', color: colors.heartRed, route: '/cantina' },
   { id: 'loja', label: 'Lojinha', icon: 'bag-handle-outline', color: colors.navy, route: '/loja' },
   { id: 'kids', label: 'Kids', icon: 'shield-checkmark-outline', color: colors.success, route: '/checkin-kids' },

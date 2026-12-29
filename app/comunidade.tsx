@@ -8,6 +8,7 @@ import {
   Platform,
   StyleSheet,
 } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import { supabase } from '../lib/supabase';
@@ -25,9 +26,11 @@ import {
   AppModal,
   useToast,
 } from '../components/ui';
+import { UnderlineTabs } from '../components/ui/UnderlineTabs';
 import { colors, spacing, radius, typography, fonts } from '../theme/tokens';
 
-type SubTab = 'rifas' | 'missoes' | 'profissionais' | 'batismo';
+export type ComunidadeSecao = 'rifas' | 'missoes' | 'profissionais' | 'batismo';
+type SubTab = ComunidadeSecao;
 
 const RIFA_CAMPANHA = {
   id: 'rifa-face-a-face-2027',
@@ -84,9 +87,15 @@ const DEFAULT_PROFISSIONAIS = [
 
 const BATISMO_STORAGE = 'ibpmcr_trilha_batismo_v2';
 
-export default function ComunidadeScreen() {
+export default function ComunidadeScreen({ secaoFixa }: { secaoFixa?: SubTab } = {}) {
   const { showToast } = useToast();
-  const [tab, setTab] = useState<SubTab>('rifas');
+  const params = useLocalSearchParams<{ secao?: SubTab }>();
+  const lockedSecao = secaoFixa || params.secao;
+  const [tab, setTab] = useState<SubTab>(lockedSecao || 'rifas');
+
+  useEffect(() => {
+    if (lockedSecao) setTab(lockedSecao);
+  }, [lockedSecao]);
 
   // Rifas
   const [reservados, setReservados] = useState<Record<number, string>>({});
@@ -244,36 +253,21 @@ export default function ComunidadeScreen() {
   }
 
   return (
-    <ScreenContainer>
-      <View style={styles.hero}>
-        <Badge label="COMUNIDADE & MISSÕES IBPMCR" tone="gold" />
-        <Text style={styles.heroTitle}>Vida em Comunidade</Text>
-        <Text style={styles.heroSub}>
-          Rifas solidárias, encomenda de Revista EBD, Missões em Campo Grande &amp; Piauí, Guia de Profissionais da Casa e Trilha de Batismo.
-        </Text>
-      </View>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {!lockedSecao ? (
+        <UnderlineTabs<ComunidadeSecao>
+          items={[
+            { key: 'rifas', label: 'Rifas' },
+            { key: 'missoes', label: 'Missões' },
+            { key: 'profissionais', label: 'Profissionais' },
+            { key: 'batismo', label: 'Batismo' },
+          ]}
+          activeKey={tab}
+          onChange={setTab}
+        />
+      ) : null}
 
-      <View style={styles.tabsRow}>
-        {(
-          [
-            { k: 'rifas', l: 'Rifas & EBD' },
-            { k: 'missoes', l: 'Missões & Social' },
-            { k: 'profissionais', l: 'Profissionais' },
-            { k: 'batismo', l: 'Batismo' },
-          ] as Array<{ k: SubTab; l: string }>
-        ).map((t) => {
-          const active = tab === t.k;
-          return (
-            <TouchableOpacity
-              key={t.k}
-              onPress={() => setTab(t.k)}
-              style={[styles.tabPill, active && styles.tabPillActive]}
-            >
-              <Text style={[styles.tabPillText, active && styles.tabPillTextActive]}>{t.l}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      <ScreenContainer>
 
       {/* ABA 1: RIFAS SOLIDÁRIAS & ENCOMENDAS (REVISTA EBD / CAMISA) */}
       {tab === 'rifas' ? (
@@ -570,7 +564,8 @@ export default function ComunidadeScreen() {
           onPress={cadastrarProfissional}
         />
       </AppModal>
-    </ScreenContainer>
+      </ScreenContainer>
+    </View>
   );
 }
 
