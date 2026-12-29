@@ -196,7 +196,7 @@ export default function InicioScreen() {
         id: 'culto',
         tag: cfg?.culto_ao_vivo ? 'AO VIVO AGORA • @IBPMCR' : 'CULTO EM DESTAQUE • DOM 18H',
         titulo: cfg?.titulo_culto_destaque || 'Domingo de Celebração',
-        subtitulo: 'Adoração, Palavra e comunhão com tradução em LIBRAS.',
+        subtitulo: 'Adoração, Palavra e comunhão para toda a família.',
         cta: cfg?.culto_ao_vivo ? 'ASSISTIR AO VIVO' : 'ASSISTA AGORA',
         ctaIcon: 'play-circle',
         route: '/videos',

@@ -611,7 +611,7 @@ export default function PerfilScreen() {
         <Text style={styles.cardSub}>
           {CHURCH_INFO.endereco} — {CHURCH_INFO.cidadeUf}
           {'\n'}
-          Domingo 09h (EBD) e 18h (Celebração c/ LIBRAS) • Quarta 08h e 19h30 • RCA Segunda 19h30.
+          Domingo 09h (EBD) e 18h (Celebração) • Quarta 08h e 19h30 • RCA Segunda 19h30.
         </Text>
         <View style={styles.memberActionsRow}>
           <Button

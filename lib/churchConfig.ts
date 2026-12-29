@@ -44,7 +44,7 @@ export const CHURCH_INFO = {
     ],
   },
   horariosFixos: [
-    { dia: 'Domingo', horario: '18:00', titulo: 'Domingo de Celebração (1º Dom: Santa Ceia • LIBRAS)' },
+    { dia: 'Domingo', horario: '18:00', titulo: 'Domingo de Celebração (1º Dom: Santa Ceia)' },
     { dia: 'Domingo', horario: '09:00', titulo: 'EBD (Escola Bíblica Dominical) & Aulas de Batismo' },
     { dia: 'Quarta-feira', horario: '19:30', titulo: 'Quarta Profética — Culto de Poder e Milagres' },
     { dia: 'Quarta-feira', horario: '08:00', titulo: 'Jardim de Oração (08h às 09h • ideal para quem trabalha por escala)' },
@@ -107,10 +107,10 @@ export const PIX_DESTINOS: PixDestino[] = [
   },
   {
     id: 'midia',
-    label: 'Mídia & LIBRAS',
+    label: 'Mídia & Transmissão',
     txid: 'IBPMMIDIA',
-    descricao: 'MIDIA LIBRAS IBPMCR',
-    impacto: 'Câmera profissional para lives e transmissão inclusiva com LIBRAS.',
+    descricao: 'MIDIA IBPMCR',
+    impacto: 'Equipamentos de som, projeção e transmissão dos cultos ao vivo.',
   },
   {
     id: 'kids',

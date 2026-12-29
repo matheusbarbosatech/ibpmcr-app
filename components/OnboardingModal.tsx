@@ -45,7 +45,7 @@ const SLIDES: GuideSlide[] = [
       },
       {
         icon: 'time-outline',
-        text: 'Domingo 09h (EBD) e 18h (LIBRAS) • Quarta 08h e 19h30 • RCA Segunda 19h30.',
+        text: 'Domingo 09h (EBD) e 18h (Celebração) • Quarta 08h e 19h30 • RCA Segunda 19h30.',
       },
     ],
   },

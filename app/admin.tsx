@@ -720,7 +720,7 @@ export default function AdminScreen() {
 
       {/* HERO DE COMANDO PERSONALIZADO POR CARGO */}
       <View style={styles.adminHero}>
-        <View style={{ flex: 1, gap: 4 }}>
+        <View style={styles.adminHeroTextCol}>
           <View style={styles.rowInline}>
             <Badge label={`${scopeProfile.emoji} ${scopeProfile.label}`} tone={scopeProfile.badgeTone} />
             {isSimulating ? <Badge label="SIMULAÇÃO ATIVA" tone="red" /> : null}
@@ -732,14 +732,13 @@ export default function AdminScreen() {
               : `Logado como ${perfil?.nome_completo} • ${scopeProfile.roleSummary}`}
           </Text>
         </View>
-        <View style={styles.rowInline}>
+        <View style={styles.adminHeroActions}>
           <Button label="Atualizar" icon="refresh" variant="white" onPress={carregarTudo} />
           <Button
             label="Ir ao App"
             icon="home-outline"
-            variant="outline"
+            variant="primary"
             onPress={() => router.push('/inicio')}
-            style={{ backgroundColor: 'rgba(255,255,255,0.12)', borderColor: 'rgba(255,255,255,0.28)' }}
           />
         </View>
       </View>
@@ -1764,7 +1763,7 @@ export default function AdminScreen() {
               return (
                 <View key={m.id} style={[styles.itemRow, { flexDirection: 'column', alignItems: 'stretch' }]}>
                   <View style={[styles.rowInline, { justifyContent: 'space-between' }]}>
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, minWidth: 200 }}>
                       <Text style={styles.itemTitle}>{m.nome_completo}</Text>
                       <Text style={styles.sub}>
                         Tel: {m.telefone || '—'} • Cargo DB: {m.role} • Ministério: {m.ministerio || 'Congregação'}
@@ -1846,11 +1845,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.navyDark,
     borderRadius: radius.xl,
     padding: spacing.xl,
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: spacing.md,
+  },
+  adminHeroTextCol: {
+    width: '100%',
+    gap: 6,
+  },
+  adminHeroActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   heroTitle: { ...typography.h1, color: colors.textInverse, marginTop: 2 },
   heroSub: { ...typography.caption, color: colors.textInverseSoft, marginTop: 2 },

@@ -41,8 +41,8 @@ const SEED_ESCALAS: EscalaRow[] = [
     id: 'seed-e3',
     titulo_culto: 'Domingo de Celebração',
     data_hora: 'Domingo • 17h30 (Transmissão @ibpmcr)',
-    ministerio: 'Mídia & LIBRAS',
-    voluntario_nome: 'Equipe Mídia / Projeção / LIBRAS',
+    ministerio: 'Mídia & Projeção',
+    voluntario_nome: 'Equipe de Mídia, Som e Transmissão',
     status: 'pendente',
     isSeed: true,
   },
@@ -66,7 +66,7 @@ const SEED_ESCALAS: EscalaRow[] = [
   },
 ];
 
-const MINISTERIOS = ['Todos', 'Salinha Kids', 'Louvor', 'Mídia & LIBRAS', 'Recepção', 'Cantina'];
+const MINISTERIOS = ['Todos', 'Salinha Kids', 'Louvor', 'Mídia & Projeção', 'Recepção', 'Cantina'];
 
 export default function EscalasScreen() {
   const { showToast } = useToast();
