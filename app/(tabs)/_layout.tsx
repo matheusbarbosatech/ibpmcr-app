@@ -12,9 +12,13 @@ function BrandHeaderTitle() {
         style={styles.brandIcon}
         accessibilityLabel="Logo IBPM Carvalho Ramos"
       />
-      <View>
-        <Text style={styles.brandTitle}>IBPM Carvalho Ramos</Text>
-        <Text style={styles.brandSub}>Uma igreja de coração ardente</Text>
+      <View style={{ flexShrink: 1 }}>
+        <Text style={styles.brandTitle} numberOfLines={1}>
+          IBPMCR
+        </Text>
+        <Text style={styles.brandSub} numberOfLines={1}>
+          Carvalho Ramos
+        </Text>
       </View>
     </View>
   );

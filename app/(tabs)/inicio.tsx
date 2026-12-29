@@ -330,8 +330,11 @@ export default function InicioScreen() {
                 imageStyle={styles.heroBgImg}
                 resizeMode="cover"
               >
-                <View style={styles.heroScrimTop} />
-                <View style={styles.heroScrimBottom} />
+                {/* Degradê suave em camadas (zero linha dura no meio da foto!) */}
+                <View style={styles.heroScrimLayer1} />
+                <View style={styles.heroScrimLayer2} />
+                <View style={styles.heroScrimLayer3} />
+                <View style={styles.heroScrimLayer4} />
 
                 <View style={styles.heroContent}>
                   <View style={styles.heroTagRow}>
@@ -617,7 +620,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.navyDark,
   },
   heroSlide: {
-    height: 236,
+    height: 244,
   },
   heroBg: {
     flex: 1,
@@ -626,23 +629,39 @@ const styles = StyleSheet.create({
   heroBgImg: {
     borderRadius: radius.xl,
   },
-  heroScrimTop: {
+  heroScrimLayer1: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(18, 14, 12, 0.34)',
+    backgroundColor: 'rgba(18, 14, 12, 0.14)',
   },
-  heroScrimBottom: {
+  heroScrimLayer2: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
     height: 170,
-    backgroundColor: 'rgba(18, 14, 12, 0.72)',
+    backgroundColor: 'rgba(18, 14, 12, 0.24)',
+  },
+  heroScrimLayer3: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 132,
+    backgroundColor: 'rgba(18, 14, 12, 0.36)',
+  },
+  heroScrimLayer4: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 92,
+    backgroundColor: 'rgba(18, 14, 12, 0.45)',
   },
   heroContent: {
     paddingHorizontal: spacing.lg,
-    paddingBottom: 28,
+    paddingBottom: 24,
     paddingTop: spacing.md,
-    gap: 5,
+    gap: 4,
   },
   heroTagRow: {
     flexDirection: 'row',
