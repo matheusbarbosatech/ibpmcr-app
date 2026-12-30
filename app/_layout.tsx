@@ -1,9 +1,52 @@
+import { useEffect } from 'react';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { TouchableOpacity, StyleSheet } from 'react-native';
-import { AuthProvider } from '../lib/AuthContext';
+import { Platform, TouchableOpacity, StyleSheet } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import { AuthProvider, useAuth } from '../lib/AuthContext';
+import {
+  configurePushNotificationHandler,
+  registrarDispositivoPush,
+} from '../lib/pushNotifications';
 import { AppIcon, ToastProvider } from '../components/ui';
 import { colors, spacing, radius } from '../theme/tokens';
+
+configurePushNotificationHandler();
+
+function PushLifecycleBridge() {
+  const router = useRouter();
+  const { user, perfil } = useAuth();
+
+  // Re-sincroniza silenciosamente o token Push se o usuário já concedeu permissão
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    registrarDispositivoPush({
+      userId: user?.id || null,
+      email: user?.email || null,
+      nome: perfil?.nome_completo || null,
+      ministerio: perfil?.ministerio || null,
+      silent: true,
+    }).catch(() => {});
+  }, [user?.id, user?.email, perfil?.nome_completo, perfil?.ministerio]);
+
+  // Ao tocar numa notificação, abre direto a tela de destino (/videos, /modo-culto, /escalas, /inicio...)
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const route = response?.notification?.request?.content?.data?.route;
+      if (typeof route === 'string' && route.startsWith('/')) {
+        try {
+          router.push(route as any);
+        } catch {
+          router.push('/inicio');
+        }
+      }
+    });
+    return () => sub.remove();
+  }, [router]);
+
+  return null;
+}
 
 function SafeBackButton({ color }: { color?: string }) {
   const router = useRouter();
@@ -26,6 +69,7 @@ function SafeBackButton({ color }: { color?: string }) {
 export default function RootLayout() {
   return (
     <AuthProvider>
+      <PushLifecycleBridge />
       <ToastProvider>
         <StatusBar style="light" backgroundColor={colors.navyDark} />
         <Stack

@@ -4,7 +4,15 @@ import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
-import { buildWhatsAppUrl } from '../lib/churchConfig';
+import { CHURCH_INFO, buildWhatsAppUrl } from '../lib/churchConfig';
+import { enviarPushEmMassa, PushSegment } from '../lib/pushNotifications';
+import {
+  OrigemFechamento,
+  montarResumoFechamento,
+  enviarFechamentoWhatsApp,
+  exportarPdfFechamento,
+  registrarFechamentoSupabase,
+} from '../lib/tesourariaReport';
 import {
   AdminScope,
   AdminTab,
@@ -74,6 +82,21 @@ export default function AdminScreen() {
   const [lojaPedidos, setLojaPedidos] = useState<any[]>([]);
   const [checkinsKids, setCheckinsKids] = useState<any[]>([]);
   const [louvoresLista, setLouvoresLista] = useState<any[]>([]);
+  const [pushTokensCount, setPushTokensCount] = useState(0);
+  const [pushHistorico, setPushHistorico] = useState<any[]>([]);
+  const [fechamentosLista, setFechamentosLista] = useState<any[]>([]);
+
+  // Formulário Notificações Push (Expo Push)
+  const [pushTitulo, setPushTitulo] = useState('');
+  const [pushMensagem, setPushMensagem] = useState('');
+  const [pushSegmento, setPushSegmento] = useState<PushSegment>('todos');
+  const [pushRota, setPushRota] = useState('/inicio');
+  const [enviandoPush, setEnviandoPush] = useState(false);
+
+  // Fechamento de Caixa em 1 Clique (Cantina / Lojinha / Consolidado)
+  const [fechamentoObs, setFechamentoObs] = useState('');
+  const [gerandoPdf, setGerandoPdf] = useState(false);
+  const [salvandoFechamento, setSalvandoFechamento] = useState(false);
 
   // Formulário Louvores (Letras Completas da Igreja)
   const [lvEditId, setLvEditId] = useState<string | null>(null);
@@ -156,7 +179,27 @@ export default function AdminScreen() {
     const canReadBirthdaysOrTeam = realProfile.canManageBirthdays || realProfile.canManageTeam || canReadSensitive;
     const canReadKids = realProfile.canManageKids || canReadSensitive;
 
-    const [a, e, o, gab, v, ie, perfisRes, c, esc, cfg, cItens, cPeds, lItens, lPeds, kidsRes, lvRes] = await Promise.all([
+    const [
+      a,
+      e,
+      o,
+      gab,
+      v,
+      ie,
+      perfisRes,
+      c,
+      esc,
+      cfg,
+      cItens,
+      cPeds,
+      lItens,
+      lPeds,
+      kidsRes,
+      lvRes,
+      ptRes,
+      phRes,
+      fcRes,
+    ] = await Promise.all([
       supabase.from('avisos').select('*').order('criado_em', { ascending: false }),
       supabase.from('eventos').select('*').order('criado_em', { ascending: false }),
       canReadSensitive
@@ -188,6 +231,9 @@ export default function AdminScreen() {
         ? supabase.from('checkin_kids').select('*').order('criado_em', { ascending: false }).limit(40)
         : Promise.resolve({ data: [] }),
       supabase.from('louvores').select('*').order('ordem', { ascending: true }).order('criado_em', { ascending: false }),
+      supabase.from('push_tokens').select('id', { count: 'exact', head: true }).eq('ativo', true),
+      supabase.from('push_historico').select('*').order('created_at', { ascending: false }).limit(20),
+      supabase.from('fechamentos_caixa').select('*').order('created_at', { ascending: false }).limit(15),
     ]);
 
     if (a.data) setAvisos(a.data);
@@ -205,6 +251,9 @@ export default function AdminScreen() {
     if (lPeds.data) setLojaPedidos(lPeds.data);
     if (kidsRes.data) setCheckinsKids(kidsRes.data);
     if (lvRes.data) setLouvoresLista(lvRes.data);
+    if (typeof ptRes.count === 'number') setPushTokensCount(ptRes.count);
+    if (phRes.data) setPushHistorico(phRes.data);
+    if (fcRes.data) setFechamentosLista(fcRes.data);
 
     if (cfg.data) {
       setCfgAoVivo(!!cfg.data.culto_ao_vivo);
@@ -769,9 +818,92 @@ export default function AdminScreen() {
     }
   }
 
+  // ---- NOTIFICAÇÕES PUSH REAIS (EXPO PUSH) ----
+  async function dispararPushAdmin(override?: {
+    titulo: string;
+    mensagem: string;
+    segmento: PushSegment;
+    rota: string;
+  }) {
+    const titulo = (override?.titulo ?? pushTitulo).trim();
+    const mensagem = (override?.mensagem ?? pushMensagem).trim();
+    const segmento = override?.segmento ?? pushSegmento;
+    const rota = override?.rota ?? pushRota;
+
+    if (!titulo || !mensagem) {
+      showToast('Preencha título e mensagem do alerta Push.', 'error');
+      return;
+    }
+
+    setEnviandoPush(true);
+    const res = await enviarPushEmMassa({
+      titulo,
+      mensagem,
+      segmento,
+      rota,
+      autorNome: perfil?.nome_completo || user?.email || 'Pastorado IBPMCR',
+    });
+    setEnviandoPush(false);
+    showToast(res.message, res.ok ? 'success' : 'error');
+    if (res.ok && !override) {
+      setPushTitulo('');
+      setPushMensagem('');
+    }
+    carregarTudo();
+  }
+
+  // ---- FECHAMENTO DA CANTINA / LOJINHA EM 1 CLIQUE (PDF + WHATSAPP TESOURARIA) ----
+  function construirResumoCaixa(origem: OrigemFechamento) {
+    return montarResumoFechamento({
+      origem,
+      pedidosCantina: cantinaPedidos,
+      pedidosLoja: lojaPedidos,
+      destinoRenda:
+        origem === 'loja'
+          ? lojaDestino || 'Obra da Igreja / Lojinha & Bazar'
+          : origem === 'consolidado'
+            ? `${cfgCantinaDepto || 'Cantina'} + Lojinha/Bazar`
+            : cfgCantinaDepto || 'Departamento Infantil',
+      responsavel: perfil?.nome_completo || user?.email || 'Equipe IBPMCR',
+      observacoes: fechamentoObs,
+    });
+  }
+
+  async function executarFechamentoWhatsApp(origem: OrigemFechamento) {
+    const resumo = construirResumoCaixa(origem);
+    await enviarFechamentoWhatsApp(resumo);
+    showToast('Resumo de fechamento aberto no WhatsApp para o Tesoureiro!', 'success');
+  }
+
+  async function executarFechamentoPdf(origem: OrigemFechamento) {
+    setGerandoPdf(true);
+    const resumo = construirResumoCaixa(origem);
+    const res = await exportarPdfFechamento(resumo);
+    setGerandoPdf(false);
+    showToast(res.message, res.ok ? 'success' : 'error');
+  }
+
+  async function executarSalvarFechamento(origem: OrigemFechamento) {
+    setSalvandoFechamento(true);
+    const resumo = construirResumoCaixa(origem);
+    const res = await registrarFechamentoSupabase(resumo);
+    setSalvandoFechamento(false);
+    if (!res.ok) {
+      showToast(
+        `Execute o SQL supabase_v3_8_push_tesouraria.sql no Supabase (${res.error || 'tabela ausente'}).`,
+        'error'
+      );
+      return;
+    }
+    showToast('Fechamento registrado no histórico oficial da tesouraria!', 'success');
+    setFechamentoObs('');
+    carregarTudo();
+  }
+
   const allTabDefs: Record<AdminTab, { label: string; icon: AppIconName }> = {
     overview: { label: 'Visão Geral', icon: 'stats-chart-outline' },
     culto: { label: cfgAoVivo ? 'Culto (Ao Vivo)' : 'Culto & Live', icon: 'videocam-outline' },
+    push: { label: `Notificações (${pushTokensCount})`, icon: 'notifications-outline' },
     louvores: { label: `Louvores (${louvoresLista.length})`, icon: 'musical-notes-outline' },
     oracao: { label: `Orações (${oracoes.length + gabinetes.length})`, icon: 'lock-closed-outline' },
     pessoas: { label: `Pessoas (${visitantes.length + aniversariantes.length})`, icon: 'people-outline' },
@@ -1236,6 +1368,89 @@ export default function AdminScreen() {
                 ))
               )}
             </View>
+
+            {/* FECHAMENTO EM 1 CLIQUE — TESOURARIA (PDF + WHATSAPP) */}
+            <View
+              style={{
+                marginTop: spacing.md,
+                paddingTop: spacing.md,
+                borderTopWidth: 1,
+                borderTopColor: colors.border,
+                gap: spacing.sm,
+              }}
+            >
+              <View style={styles.rowInline}>
+                <Badge label="Prestação de Contas • 1 Clique" tone="gold" />
+                <Text style={styles.sub}>
+                  Consolidado: R$ {(totalCaixaCantina + totalCaixaLoja).toFixed(2)}
+                </Text>
+              </View>
+              <Text style={styles.cardTitle}>Fechamento pro Tesoureiro (PDF &amp; WhatsApp)</Text>
+              <Text style={styles.sub}>
+                Gera o relatório pronto com quantidade por combo, total em PIX/Dinheiro, destino da renda ({cfgCantinaDepto}) e campos de assinatura.
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Observação do fechamento (opcional — ex: Culto Domingo Noite)"
+                value={fechamentoObs}
+                onChangeText={setFechamentoObs}
+              />
+              <View style={styles.rowInline}>
+                <Button
+                  label="WhatsApp Tesoureiro (Cantina)"
+                  icon="logo-whatsapp"
+                  variant="whatsapp"
+                  onPress={() => executarFechamentoWhatsApp('cantina')}
+                  style={{ flex: 1, minWidth: 160 }}
+                />
+                <Button
+                  label="Gerar PDF (Cantina)"
+                  icon="document-text-outline"
+                  variant="navy"
+                  loading={gerandoPdf}
+                  onPress={() => executarFechamentoPdf('cantina')}
+                  style={{ flex: 1, minWidth: 150 }}
+                />
+              </View>
+              <View style={styles.rowInline}>
+                <Button
+                  label="PDF Consolidado (Cantina + Lojinha)"
+                  icon="layers-outline"
+                  variant="outline"
+                  loading={gerandoPdf}
+                  onPress={() => executarFechamentoPdf('consolidado')}
+                  style={{ flex: 1, minWidth: 170 }}
+                />
+                <Button
+                  label="Salvar no Histórico"
+                  icon="checkmark-done-outline"
+                  variant="primary"
+                  loading={salvandoFechamento}
+                  onPress={() => executarSalvarFechamento('cantina')}
+                  style={{ flex: 1, minWidth: 145 }}
+                />
+              </View>
+
+              {fechamentosLista.length > 0 ? (
+                <View style={{ gap: 6, marginTop: 4 }}>
+                  <Text style={[styles.sub, { fontWeight: '700', color: colors.textPrimary }]}>
+                    Últimos Fechamentos Registrados ({fechamentosLista.length})
+                  </Text>
+                  {fechamentosLista.slice(0, 4).map((fc) => (
+                    <View key={fc.id} style={styles.itemRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.itemTitle}>
+                          {String(fc.origem || 'cantina').toUpperCase()} • R$ {Number(fc.total_valor || 0).toFixed(2)}
+                        </Text>
+                        <Text style={styles.sub}>
+                          {fc.data_referencia} • {fc.qtd_pedidos} pedido(s) • {fc.destino_renda}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </View>
           </Card>
         </View>
       ) : null}
@@ -1366,6 +1581,54 @@ export default function AdminScreen() {
                 ))
               )}
             </View>
+
+            {/* FECHAMENTO DA LOJINHA & BAZAR EM 1 CLIQUE */}
+            <View
+              style={{
+                marginTop: spacing.md,
+                paddingTop: spacing.md,
+                borderTopWidth: 1,
+                borderTopColor: colors.border,
+                gap: spacing.sm,
+              }}
+            >
+              <Badge label="Fechamento Lojinha & Bazar • 1 Clique" tone="gold" />
+              <Text style={styles.cardTitle}>Enviar Prestação de Contas ao Tesoureiro</Text>
+              <View style={styles.rowInline}>
+                <Button
+                  label="WhatsApp Tesoureiro (Lojinha)"
+                  icon="logo-whatsapp"
+                  variant="whatsapp"
+                  onPress={() => executarFechamentoWhatsApp('loja')}
+                  style={{ flex: 1, minWidth: 165 }}
+                />
+                <Button
+                  label="Gerar PDF (Lojinha)"
+                  icon="document-text-outline"
+                  variant="navy"
+                  loading={gerandoPdf}
+                  onPress={() => executarFechamentoPdf('loja')}
+                  style={{ flex: 1, minWidth: 145 }}
+                />
+              </View>
+              <View style={styles.rowInline}>
+                <Button
+                  label="WhatsApp Consolidado (Cantina + Lojinha)"
+                  icon="share-social-outline"
+                  variant="outline"
+                  onPress={() => executarFechamentoWhatsApp('consolidado')}
+                  style={{ flex: 1, minWidth: 175 }}
+                />
+                <Button
+                  label="Registrar Fechamento"
+                  icon="checkmark-done-outline"
+                  variant="primary"
+                  loading={salvandoFechamento}
+                  onPress={() => executarSalvarFechamento('loja')}
+                  style={{ flex: 1, minWidth: 145 }}
+                />
+              </View>
+            </View>
           </Card>
         </View>
       ) : null}
@@ -1472,8 +1735,214 @@ export default function AdminScreen() {
             value={cfgReflexao}
             onChangeText={setCfgReflexao}
           />
-          <Button label="Salvar Configurações do Culto" icon="checkmark-done" variant="primary" onPress={salvarConfiguracoes} />
+          <View style={styles.rowInline}>
+            <Button
+              label="Salvar Configurações do Culto"
+              icon="checkmark-done"
+              variant="primary"
+              onPress={salvarConfiguracoes}
+              style={{ flex: 1, minWidth: 180 }}
+            />
+            {scopeProfile.canSendPush ? (
+              <Button
+                label="Notificar Igreja via Push (AO VIVO)"
+                icon="notifications-outline"
+                variant="navy"
+                loading={enviandoPush}
+                onPress={() =>
+                  dispararPushAdmin({
+                    titulo: `${cfgTituloCulto || 'Culto IBPMCR'} está AO VIVO!`,
+                    mensagem: 'Toque agora para acompanhar a transmissão, ler a Bíblia e adorar conosco.',
+                    segmento: 'culto',
+                    rota: '/videos',
+                  })
+                }
+                style={{ flex: 1, minWidth: 180 }}
+              />
+            ) : null}
+          </View>
         </Card>
+      ) : null}
+
+      {/* =====================================================================
+          ABA NOTIFICAÇÕES PUSH REAIS NO CELULAR (EXPO PUSH)
+         ===================================================================== */}
+      {tab === 'push' && scopeProfile.canSendPush ? (
+        <View style={styles.twoCol}>
+          <Card style={styles.colCard}>
+            <View style={styles.rowInline}>
+              <Badge label="Expo Push • Celular dos Membros" tone="red" />
+              <Badge label={`${pushTokensCount} aparelho(s) ativo(s)`} tone="green" />
+            </View>
+            <Text style={styles.cardTitle}>Disparar Notificação Push</Text>
+            <Text style={styles.sub}>
+              Envie alertas diretos para a tela bloqueada dos celulares da igreja. Toque em um modelo pronto abaixo ou escreva uma mensagem livre.
+            </Text>
+
+            {/* 4 Presets Pastorais em 1 Clique */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {(
+                [
+                  {
+                    label: 'Culto AO VIVO',
+                    titulo: 'IBPMCR está AO VIVO agora!',
+                    mensagem: 'Começou o culto na IBPM Carvalho Ramos. Toque para assistir com a Bíblia aberta!',
+                    segmento: 'culto' as PushSegment,
+                    rota: '/videos',
+                  },
+                  {
+                    label: 'Quarta Profética 19h30',
+                    titulo: 'Hoje tem Quarta Profética às 19h30',
+                    mensagem: 'Venha buscar a presença de Deus conosco em Campo Grande ou acompanhe pelo app.',
+                    segmento: 'culto' as PushSegment,
+                    rota: '/modo-culto',
+                  },
+                  {
+                    label: 'Escalas Publicadas',
+                    titulo: 'Escala de Ministério atualizada',
+                    mensagem: 'Confira sua escala no app da IBPMCR e confirme presença em 1 toque.',
+                    segmento: 'escalas' as PushSegment,
+                    rota: '/escalas',
+                  },
+                  {
+                    label: 'Aniversariantes',
+                    titulo: 'Parabéns aos aniversariantes da semana!',
+                    mensagem: 'A igreja ora e celebra a sua vida neste domingo no altar. Deus te abençoe!',
+                    segmento: 'aniversario' as PushSegment,
+                    rota: '/inicio',
+                  },
+                ]
+              ).map((preset) => (
+                <TouchableOpacity
+                  key={preset.label}
+                  onPress={() => {
+                    setPushTitulo(preset.titulo);
+                    setPushMensagem(preset.mensagem);
+                    setPushSegmento(preset.segmento);
+                    setPushRota(preset.rota);
+                  }}
+                  style={styles.tabPill}
+                >
+                  <Text style={styles.tabPillText}>{preset.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <TextInput
+              style={styles.input}
+              placeholder="Título do alerta (ex: Culto de Santa Ceia hoje às 18h)"
+              value={pushTitulo}
+              onChangeText={setPushTitulo}
+            />
+            <TextInput
+              style={[styles.input, { minHeight: 84, textAlignVertical: 'top' }]}
+              placeholder="Mensagem exibida na notificação do celular..."
+              value={pushMensagem}
+              onChangeText={setPushMensagem}
+              multiline
+            />
+
+            <Text style={[styles.sub, { fontWeight: '700', color: colors.textPrimary }]}>
+              Público-alvo (respeita as preferências do membro):
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {(
+                [
+                  { id: 'todos', label: 'Toda a Igreja' },
+                  { id: 'culto', label: 'Culto ao Vivo' },
+                  { id: 'avisos', label: 'Avisos & Eventos' },
+                  { id: 'escalas', label: 'Voluntários / Escalas' },
+                  { id: 'aniversario', label: 'Aniversariantes' },
+                ] as Array<{ id: PushSegment; label: string }>
+              ).map((seg) => (
+                <TouchableOpacity
+                  key={seg.id}
+                  onPress={() => setPushSegmento(seg.id)}
+                  style={[styles.tabPill, pushSegmento === seg.id && styles.tabPillActive]}
+                >
+                  <Text style={[styles.tabPillText, pushSegmento === seg.id && styles.tabPillTextActive]}>
+                    {seg.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.sub, { fontWeight: '700', color: colors.textPrimary }]}>
+              Tela que abre quando o irmão tocar no alerta:
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {[
+                { rota: '/inicio', label: 'Início' },
+                { rota: '/videos', label: 'Cultos (Live)' },
+                { rota: '/modo-culto', label: 'Modo Culto' },
+                { rota: '/cantina', label: 'Cantina' },
+                { rota: '/escalas', label: 'Escalas' },
+                { rota: '/agenda-igreja', label: 'Agenda' },
+              ].map((dest) => (
+                <TouchableOpacity
+                  key={dest.rota}
+                  onPress={() => setPushRota(dest.rota)}
+                  style={[styles.tabPill, pushRota === dest.rota && styles.tabPillActive]}
+                >
+                  <Text style={[styles.tabPillText, pushRota === dest.rota && styles.tabPillTextActive]}>
+                    {dest.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <View style={styles.rowInline}>
+              <Button
+                label="Disparar Push no Celular"
+                icon="notifications-outline"
+                variant="primary"
+                loading={enviandoPush}
+                onPress={() => dispararPushAdmin()}
+                style={{ flex: 1, minWidth: 165 }}
+              />
+              <Button
+                label="Mandar no WhatsApp"
+                icon="logo-whatsapp"
+                variant="whatsapp"
+                onPress={() => {
+                  const txt = `*${pushTitulo || 'Aviso IBPM Carvalho Ramos'}*\n\n${pushMensagem || 'Confira as novidades no aplicativo da igreja!'}\n\nhttps://app-ibpmcr.vercel.app${pushRota}`;
+                  Linking.openURL(buildWhatsAppUrl(CHURCH_INFO.whatsappSecretaria, txt));
+                }}
+                style={{ flex: 1, minWidth: 155 }}
+              />
+            </View>
+          </Card>
+
+          <Card style={styles.colCard}>
+            <Text style={styles.cardTitle}>
+              Histórico de Notificações ({pushHistorico.length})
+            </Text>
+            <Text style={styles.sub}>
+              Cada membro ativa o recebimento na aba Membro → Alertas da Igreja no Celular. Os lembretes semanais de Domingo (17h40) e Quarta (19h10) funcionam automaticamente no aparelho.
+            </Text>
+            <View style={styles.listGap}>
+              {pushHistorico.length === 0 ? (
+                <EmptyState
+                  icon="notifications-outline"
+                  title="Nenhum disparo registrado ainda"
+                  description="Use um modelo pronto ao lado ou escreva um aviso para notificar os celulares cadastrados."
+                />
+              ) : (
+                pushHistorico.map((h) => (
+                  <View key={h.id} style={styles.itemRow}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={styles.itemTitle}>{h.titulo}</Text>
+                      <Text style={styles.sub}>{h.mensagem}</Text>
+                      <Text style={[styles.sub, { fontSize: 11.5 }]}>
+                        Segmento: {h.segmento} • Entregues: {h.total_enviados}/{h.total_destinatarios} • Por {h.autor_nome}
+                      </Text>
+                    </View>
+                  </View>
+                ))
+              )}
+            </View>
+          </Card>
+        </View>
       ) : null}
 
       {/* =====================================================================

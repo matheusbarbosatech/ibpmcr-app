@@ -13,6 +13,7 @@ export type AdminScope =
 export type AdminTab =
   | 'overview'
   | 'culto'
+  | 'push'
   | 'louvores'
   | 'oracao'
   | 'pessoas'
@@ -34,6 +35,7 @@ export interface ScopeProfile {
   lgpdNote: string;
   allowedTabs: AdminTab[];
   canToggleLive: boolean;
+  canSendPush: boolean;
   canToggleCantina: boolean;
   canViewConfidentialPrayer: boolean;
   canManageTeam: boolean;
@@ -52,11 +54,12 @@ export const SCOPE_PROFILES: Record<AdminScope, ScopeProfile> = {
     shortLabel: 'SuperAdmin',
     emoji: '👑',
     badgeTone: 'gold',
-    roleSummary: 'Acesso total a todos os módulos, equipe, segurança e simulador de visões por ministério.',
+    roleSummary: 'Acesso total a todos os módulos, equipe, segurança, Push e simulador de visões por ministério.',
     lgpdNote: 'Nível máximo de governança técnica e suporte pastoral.',
     allowedTabs: [
       'overview',
       'culto',
+      'push',
       'louvores',
       'oracao',
       'pessoas',
@@ -69,6 +72,7 @@ export const SCOPE_PROFILES: Record<AdminScope, ScopeProfile> = {
       'equipe',
     ],
     canToggleLive: true,
+    canSendPush: true,
     canToggleCantina: true,
     canViewConfidentialPrayer: true,
     canManageTeam: true,
@@ -85,11 +89,12 @@ export const SCOPE_PROFILES: Record<AdminScope, ScopeProfile> = {
     shortLabel: 'Pastor',
     emoji: '✝️',
     badgeTone: 'red',
-    roleSummary: 'Visão pastoral completa: sigilo de orações, gabinete, acolhimento 48h, cultos, avisos e equipe.',
+    roleSummary: 'Visão pastoral completa: sigilo de orações, gabinete, Push no celular, cultos, avisos e equipe.',
     lgpdNote: 'Acesso autorizado a pedidos sigilosos, gabinete pastoral e permissões da liderança.',
     allowedTabs: [
       'overview',
       'culto',
+      'push',
       'louvores',
       'oracao',
       'pessoas',
@@ -102,6 +107,7 @@ export const SCOPE_PROFILES: Record<AdminScope, ScopeProfile> = {
       'equipe',
     ],
     canToggleLive: true,
+    canSendPush: true,
     canToggleCantina: true,
     canViewConfidentialPrayer: true,
     canManageTeam: true,
@@ -118,10 +124,11 @@ export const SCOPE_PROFILES: Record<AdminScope, ScopeProfile> = {
     shortLabel: 'Secretaria',
     emoji: '📋',
     badgeTone: 'blue',
-    roleSummary: 'Centraliza avisos, agenda, aniversariantes do altar, visitantes, inscrições, EBD/Lojinha e escalas.',
+    roleSummary: 'Centraliza avisos, Push, agenda, aniversariantes do altar, visitantes, EBD/Lojinha e escalas.',
     lgpdNote: 'Blindagem LGPD ativa: pedidos de oração sigilosos e gabinete ficam ocultos (exclusivos do Pastor).',
-    allowedTabs: ['overview', 'avisos', 'pessoas', 'loja', 'escalas'],
+    allowedTabs: ['overview', 'push', 'avisos', 'pessoas', 'loja', 'escalas'],
     canToggleLive: false,
+    canSendPush: true,
     canToggleCantina: false,
     canViewConfidentialPrayer: false,
     canManageTeam: false,
@@ -138,10 +145,11 @@ export const SCOPE_PROFILES: Record<AdminScope, ScopeProfile> = {
     shortLabel: 'Cantina/Bazar',
     emoji: '🍽️',
     badgeTone: 'green',
-    roleSummary: 'Opera cardápio da Cantina, 1-toque Esgotado, fila de senhas, caixa e Lojinha/Bazar Solidário.',
+    roleSummary: 'Opera cardápio da Cantina, 1-toque Esgotado, fila de senhas, fechamento PDF/WhatsApp e Lojinha/Bazar.',
     lgpdNote: 'Workspace focado (zero distração): sem acesso a dados pessoais de membros ou sigilo pastoral.',
     allowedTabs: ['overview', 'cantina', 'loja'],
     canToggleLive: false,
+    canSendPush: false,
     canToggleCantina: true,
     canViewConfidentialPrayer: false,
     canManageTeam: false,
@@ -162,6 +170,7 @@ export const SCOPE_PROFILES: Record<AdminScope, ScopeProfile> = {
     lgpdNote: 'Padrão Planning Center Check-Ins: dados de crianças restritos à equipe infantil e pastorado.',
     allowedTabs: ['overview', 'kids', 'avisos', 'escalas'],
     canToggleLive: false,
+    canSendPush: false,
     canToggleCantina: false,
     canViewConfidentialPrayer: false,
     canManageTeam: false,
@@ -178,10 +187,11 @@ export const SCOPE_PROFILES: Record<AdminScope, ScopeProfile> = {
     shortLabel: 'Louvor/Mídia',
     emoji: '🎵',
     badgeTone: 'blue',
-    roleSummary: 'Liga/desliga selo AO VIVO, atualiza link do YouTube, alerta urgente, devocional e escalas de culto.',
+    roleSummary: 'Liga/desliga selo AO VIVO, dispara Push do culto, gerencia letras de louvores e escalas.',
     lgpdNote: 'Foco operacional de culto e transmissão — sem acesso a dados sigilosos ou financeiros.',
-    allowedTabs: ['overview', 'culto', 'louvores', 'escalas', 'avisos'],
+    allowedTabs: ['overview', 'culto', 'push', 'louvores', 'escalas', 'avisos'],
     canToggleLive: true,
+    canSendPush: true,
     canToggleCantina: false,
     canViewConfidentialPrayer: false,
     canManageTeam: false,
@@ -202,6 +212,7 @@ export const SCOPE_PROFILES: Record<AdminScope, ScopeProfile> = {
     lgpdNote: 'Acesso focado em acolhimento de visitantes e pastoreio de pequenos grupos (RCAs).',
     allowedTabs: ['overview', 'celulas', 'pessoas', 'escalas'],
     canToggleLive: false,
+    canSendPush: false,
     canToggleCantina: false,
     canViewConfidentialPrayer: false,
     canManageTeam: false,
@@ -222,6 +233,7 @@ export const SCOPE_PROFILES: Record<AdminScope, ScopeProfile> = {
     lgpdNote: 'Acesso administrativo bloqueado por política de menor privilégio.',
     allowedTabs: [],
     canToggleLive: false,
+    canSendPush: false,
     canToggleCantina: false,
     canViewConfidentialPrayer: false,
     canManageTeam: false,

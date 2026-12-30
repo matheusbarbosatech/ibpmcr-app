@@ -8,12 +8,22 @@ import {
   StyleSheet,
   TouchableOpacity,
   Linking,
+  Switch,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/AuthContext';
 import { SCOPE_PROFILES } from '../../lib/adminPermissions';
+import {
+  DEFAULT_PUSH_PREFS,
+  PushPreferences,
+  carregarPreferenciasPush,
+  salvarPreferenciasPush,
+  obterTokenSalvoLocal,
+  registrarDispositivoPush,
+  dispararNotificacaoTesteLocal,
+} from '../../lib/pushNotifications';
 import {
   CHURCH_INFO,
   PIX_DESTINOS,
@@ -98,6 +108,44 @@ export default function PerfilScreen() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [excluindoConta, setExcluindoConta] = useState(false);
+
+  // Notificações Push Reais (Expo Push + Lembretes Locais)
+  const [pushPrefs, setPushPrefs] = useState<PushPreferences>(DEFAULT_PUSH_PREFS);
+  const [pushToken, setPushToken] = useState<string | null>(null);
+  const [ativandoPush, setAtivandoPush] = useState(false);
+  const [testandoPush, setTestandoPush] = useState(false);
+
+  useEffect(() => {
+    carregarPreferenciasPush().then(setPushPrefs);
+    obterTokenSalvoLocal().then(setPushToken);
+  }, []);
+
+  async function ativarNotificacoesCelular() {
+    setAtivandoPush(true);
+    const res = await registrarDispositivoPush({
+      userId: user?.id || null,
+      email: user?.email || null,
+      nome: perfil?.nome_completo || null,
+      ministerio: perfil?.ministerio || null,
+      silent: false,
+    });
+    setAtivandoPush(false);
+    if (res.expoPushToken) setPushToken(res.expoPushToken);
+    showToast(res.message, res.ok ? 'success' : 'info');
+  }
+
+  async function alternarPrefPush(key: keyof PushPreferences, value: boolean) {
+    const next = { ...pushPrefs, [key]: value };
+    setPushPrefs(next);
+    await salvarPreferenciasPush(next);
+  }
+
+  async function testarNotificacaoAgora() {
+    setTestandoPush(true);
+    const res = await dispararNotificacaoTesteLocal();
+    setTestandoPush(false);
+    showToast(res.message, res.ok ? 'success' : 'info');
+  }
 
   useEffect(() => {
     if (perfil) {
@@ -371,6 +419,70 @@ export default function PerfilScreen() {
           onPress={enviarComprovanteTesouraria}
         />
       </View>
+
+      {/* NOTIFICAÇÕES PUSH NO CELULAR (EXPO PUSH + LEMBRETES DE CULTO) */}
+      <Card>
+        <View style={styles.rowBetween}>
+          <Badge label="Notificações Push" tone={pushToken ? 'green' : 'red'} />
+          <Text style={styles.refreshLink}>
+            {pushToken ? 'Celular conectado' : Platform.OS === 'web' ? 'App Android/iOS' : 'Lembretes locais'}
+          </Text>
+        </View>
+        <Text style={styles.cardTitle}>Alertas da Igreja no Celular</Text>
+        <Text style={styles.cardSub}>
+          Receba aviso quando o culto entrar ao vivo, lembretes de Domingo (17h40) e Quarta (19h10), avisos da semana e escalas do seu ministério.
+        </Text>
+
+        <View style={{ gap: 6, marginTop: 4 }}>
+          {(
+            [
+              { key: 'pref_culto', label: 'Cultos ao Vivo & Lembretes (Dom / Qua)' },
+              { key: 'pref_avisos', label: 'Avisos Importantes & Eventos' },
+              { key: 'pref_escalas', label: 'Escalas de Ministérios' },
+              { key: 'pref_aniversario', label: 'Aniversariantes & Palavra do Dia' },
+            ] as Array<{ key: keyof PushPreferences; label: string }>
+          ).map((item) => (
+            <View
+              key={item.key}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingVertical: 4,
+              }}
+            >
+              <Text style={{ fontSize: 13.5, color: colors.textPrimary, flex: 1, paddingRight: 10 }}>
+                {item.label}
+              </Text>
+              <Switch
+                value={!!pushPrefs[item.key]}
+                onValueChange={(v) => alternarPrefPush(item.key, v)}
+                trackColor={{ false: colors.border, true: '#E8A5A5' }}
+                thumbColor={pushPrefs[item.key] ? colors.heartRed : '#FFFFFF'}
+              />
+            </View>
+          ))}
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', marginTop: 4 }}>
+          <Button
+            label={pushToken ? 'Sincronizar Push' : 'Ativar Notificações'}
+            icon="notifications-outline"
+            variant="primary"
+            loading={ativandoPush}
+            onPress={ativarNotificacoesCelular}
+            style={{ flex: 1, minWidth: 150 }}
+          />
+          <Button
+            label="Testar Alerta"
+            icon="paper-plane-outline"
+            variant="outline"
+            loading={testandoPush}
+            onPress={testarNotificacaoAgora}
+            style={{ flex: 1, minWidth: 130 }}
+          />
+        </View>
+      </Card>
 
       {/* ATALHOS DA FAMÍLIA & VOLUNTÁRIO */}
       <Card>

@@ -212,14 +212,14 @@ export default function CheckinKidsScreen() {
                 placeholder="Idade (ex: 4)"
                 keyboardType="numeric"
                 placeholderTextColor={colors.textMuted}
-                style={[styles.input, { flex: 1 }]}
+                style={[styles.input, { flex: 1, minWidth: 0 }]}
               />
               <TextInput
                 value={telefone}
                 onChangeText={setTelefone}
                 placeholder="WhatsApp (21)..."
                 placeholderTextColor={colors.textMuted}
-                style={[styles.input, { flex: 1.6 }]}
+                style={[styles.input, { flex: 1.4, minWidth: 0 }]}
               />
             </View>
             <TextInput
