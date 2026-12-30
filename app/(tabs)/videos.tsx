@@ -74,7 +74,20 @@ function classifyPlaylistQuick(title: string): CultoCatalogItem['playlist'] {
 export default function VideosPlayScreen() {
   const { showToast } = useToast();
 
-  const [catalog, setCatalog] = useState<CultoCatalogItem[]>(CULTOS_CATALOG);
+  const [catalog, setCatalog] = useState<CultoCatalogItem[]>(() => {
+    const seenIds = new Set<string>();
+    const seenKeys = new Set<string>();
+    const clean: CultoCatalogItem[] = [];
+    for (const item of CULTOS_CATALOG) {
+      if (seenIds.has(item.videoId)) continue;
+      seenIds.add(item.videoId);
+      const k = `${item.titulo.trim().toLowerCase()}|${item.data.trim()}`;
+      if (seenKeys.has(k)) continue;
+      seenKeys.add(k);
+      clean.push(item);
+    }
+    return clean;
+  });
   const [ativo, setAtivo] = useState<CultoCatalogItem>(CULTOS_CATALOG[0]);
   const [aoVivo, setAoVivo] = useState(false);
   const [liveVideoId, setLiveVideoId] = useState<string | null>(null);
@@ -188,9 +201,18 @@ export default function VideosPlayScreen() {
 
       if (novos.length > 0) {
         setCatalog((prev) => {
-          const existingIds = new Set(novos.map((n) => n.videoId));
-          const merged = [...novos, ...prev.filter((p) => !existingIds.has(p.videoId))];
-          return merged;
+          const seenIds = new Set<string>();
+          const seenKeys = new Set<string>();
+          const out: CultoCatalogItem[] = [];
+          for (const item of [...novos, ...prev]) {
+            if (seenIds.has(item.videoId)) continue;
+            seenIds.add(item.videoId);
+            const dedupKey = `${item.titulo.trim().toLowerCase()}|${item.data.trim()}`;
+            if (seenKeys.has(dedupKey)) continue;
+            seenKeys.add(dedupKey);
+            out.push(item);
+          }
+          return out;
         });
         setSincronizado(true);
       }

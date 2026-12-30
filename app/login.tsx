@@ -4,6 +4,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { ScreenContainer, Card, Button, useToast } from '../components/ui';
+import { UnderlineTabs } from '../components/ui/UnderlineTabs';
 import { colors, spacing, radius, typography } from '../theme/tokens';
 
 export default function LoginScreen() {
@@ -76,32 +77,26 @@ export default function LoginScreen() {
   }
 
   return (
-    <ScreenContainer maxWidth={480}>
-      <View style={styles.brandHeader}>
-        <Image source={require('../assets/icon.png')} style={styles.logo} />
-        <Text style={styles.brandTitle}>Área do Membro</Text>
-        <Text style={styles.brandSub}>
-          Acesse sua carteirinha digital, datas de aniversário, escalas de ministério e (para pastores e líderes) o painel administrativo.
-        </Text>
-      </View>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <UnderlineTabs<'login' | 'cadastro'>
+        items={[
+          { key: 'login', label: 'Entrar', icon: 'lock-closed-outline' },
+          { key: 'cadastro', label: 'Criar Conta', icon: 'person-outline' },
+        ]}
+        activeKey={modo}
+        onChange={setModo}
+      />
 
-      <Card style={styles.formCard}>
-        <View style={styles.tabsRow}>
-          <TouchableOpacity
-            style={[styles.tabBtn, modo === 'login' && styles.tabBtnActive]}
-            onPress={() => setModo('login')}
-          >
-            <Text style={[styles.tabText, modo === 'login' && styles.tabTextActive]}>Entrar</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.tabBtn, modo === 'cadastro' && styles.tabBtnActive]}
-            onPress={() => setModo('cadastro')}
-          >
-            <Text style={[styles.tabText, modo === 'cadastro' && styles.tabTextActive]}>
-              Criar Conta
-            </Text>
-          </TouchableOpacity>
+      <ScreenContainer maxWidth={480}>
+        <View style={styles.brandHeader}>
+          <Image source={require('../assets/icon.png')} style={styles.logo} />
+          <Text style={styles.brandTitle}>Área do Membro</Text>
+          <Text style={styles.brandSub}>
+            Acesse sua carteirinha digital, datas de aniversário, escalas de ministério e (para pastores e líderes) o painel administrativo.
+          </Text>
         </View>
+
+        <Card style={styles.formCard}>
 
         {modo === 'cadastro' ? (
           <>
@@ -176,6 +171,7 @@ export default function LoginScreen() {
         </TouchableOpacity>
       </Card>
     </ScreenContainer>
+    </View>
   );
 }
 

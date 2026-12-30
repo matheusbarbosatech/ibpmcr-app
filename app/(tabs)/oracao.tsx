@@ -216,10 +216,10 @@ export default function OracaoScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <UnderlineTabs<OracaoTab>
         items={[
-          { key: 'refugio', label: 'Refúgio' },
-          { key: 'mural', label: 'Mural' },
-          { key: 'testemunhos', label: 'Testemunhos' },
-          { key: 'gabinete', label: 'Gabinete' },
+          { key: 'refugio', label: 'Refúgio', icon: 'shield-checkmark-outline' },
+          { key: 'mural', label: 'Mural', icon: 'heart-outline' },
+          { key: 'testemunhos', label: 'Testemunhos', icon: 'sparkles-outline' },
+          { key: 'gabinete', label: 'Gabinete', icon: 'calendar-outline' },
         ]}
         activeKey={subTab}
         onChange={setSubTab}

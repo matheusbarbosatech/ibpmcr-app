@@ -295,56 +295,74 @@ export default function PerfilScreen() {
           </View>
         </View>
 
-        <View style={styles.pixInfoPanel}>
-          <View style={styles.pixDetailsCol}>
-            <Text style={styles.pixFieldLabel}>
-              CHAVE PIX ({CHURCH_INFO.pix.tipoChave.toUpperCase()})
-            </Text>
-            <TouchableOpacity onPress={copiarChavePix} style={styles.copyInline}>
-              <Text style={styles.pixKeyValue}>{CHURCH_INFO.pix.chaveExibicao}</Text>
-              <AppIcon name="copy-outline" size={16} color={colors.flameGold} />
-            </TouchableOpacity>
-
-            <Text style={[styles.pixFieldLabel, { marginTop: spacing.sm }]}>CNPJ OFICIAL</Text>
-            <TouchableOpacity onPress={copiarCnpj} style={styles.copyInline}>
-              <Text style={styles.pixCnpjValue}>{CHURCH_INFO.cnpj}</Text>
-              <AppIcon name="copy-outline" size={15} color={colors.flameGold} />
-            </TouchableOpacity>
-
-            <Text style={[styles.pixFieldLabel, { marginTop: spacing.sm }]}>
-              DESTINO SELECIONADO
-            </Text>
-            <Text style={styles.pixBankValue}>
-              {destinoAtual.label} • {CHURCH_INFO.pix.banco}
-            </Text>
+        {Platform.OS === 'ios' ? (
+          <View style={styles.pixInfoPanel}>
+            <View style={{ flex: 1, gap: spacing.sm }}>
+              <Text style={styles.pixBankValue}>
+                Contribuições voluntárias via site oficial seguro (Banco Bradesco • 0% taxa)
+              </Text>
+              <Button
+                label="Contribuir no Site Oficial (PIX)"
+                icon="globe-outline"
+                variant="primary"
+                onPress={() => Linking.openURL('https://ibpm-carvalho-ramos.vercel.app/#contribuir')}
+              />
+            </View>
           </View>
+        ) : (
+          <>
+            <View style={styles.pixInfoPanel}>
+              <View style={styles.pixDetailsCol}>
+                <Text style={styles.pixFieldLabel}>
+                  CHAVE PIX ({CHURCH_INFO.pix.tipoChave.toUpperCase()})
+                </Text>
+                <TouchableOpacity onPress={copiarChavePix} style={styles.copyInline}>
+                  <Text style={styles.pixKeyValue}>{CHURCH_INFO.pix.chaveExibicao}</Text>
+                  <AppIcon name="copy-outline" size={16} color={colors.flameGold} />
+                </TouchableOpacity>
 
-          <View style={styles.qrBox}>
-            <Image
-              source={{ uri: qrCodeUrl }}
-              style={styles.qrImg}
-              accessibilityLabel="QR Code PIX IBPM Carvalho Ramos"
-            />
-            <Text style={styles.qrCaption}>{destinoAtual.label}</Text>
-          </View>
-        </View>
+                <Text style={[styles.pixFieldLabel, { marginTop: spacing.sm }]}>CNPJ OFICIAL</Text>
+                <TouchableOpacity onPress={copiarCnpj} style={styles.copyInline}>
+                  <Text style={styles.pixCnpjValue}>{CHURCH_INFO.cnpj}</Text>
+                  <AppIcon name="copy-outline" size={15} color={colors.flameGold} />
+                </TouchableOpacity>
 
-        <View style={styles.pixButtonsRow}>
-          <Button
-            label="Copiar Chave"
-            icon="copy-outline"
-            variant="white"
-            onPress={copiarChavePix}
-            style={{ flex: 1 }}
-          />
-          <Button
-            label="PIX Copia-e-Cola"
-            icon="qr-code-outline"
-            variant="primary"
-            onPress={copiarPixBrCode}
-            style={{ flex: 1 }}
-          />
-        </View>
+                <Text style={[styles.pixFieldLabel, { marginTop: spacing.sm }]}>
+                  DESTINO SELECIONADO
+                </Text>
+                <Text style={styles.pixBankValue}>
+                  {destinoAtual.label} • {CHURCH_INFO.pix.banco}
+                </Text>
+              </View>
+
+              <View style={styles.qrBox}>
+                <Image
+                  source={{ uri: qrCodeUrl }}
+                  style={styles.qrImg}
+                  accessibilityLabel="QR Code PIX IBPM Carvalho Ramos"
+                />
+                <Text style={styles.qrCaption}>{destinoAtual.label}</Text>
+              </View>
+            </View>
+
+            <View style={styles.pixButtonsRow}>
+              <Button
+                label="Copiar Chave"
+                icon="copy-outline"
+                variant="white"
+                onPress={copiarChavePix}
+                style={{ flex: 1 }}
+              />
+              <Button
+                label="PIX Copia-e-Cola"
+                icon="qr-code-outline"
+                variant="primary"
+                onPress={copiarPixBrCode}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </>
+        )}
 
         <Button
           label={`Enviar Comprovante (${destinoAtual.label}) no WhatsApp`}
@@ -356,7 +374,7 @@ export default function PerfilScreen() {
 
       {/* ATALHOS DA FAMÍLIA & VOLUNTÁRIO */}
       <Card>
-        <Badge label="Minha Caminhada • IBPMCR V3.0" tone="gold" />
+        <Badge label="Minha Caminhada na IBPMCR" tone="gold" />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
           <Button
             label="Check-in Salinha Kids"

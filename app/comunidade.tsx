@@ -257,10 +257,10 @@ export default function ComunidadeScreen({ secaoFixa }: { secaoFixa?: SubTab } =
       {!lockedSecao ? (
         <UnderlineTabs<ComunidadeSecao>
           items={[
-            { key: 'rifas', label: 'Rifas' },
-            { key: 'missoes', label: 'Missões' },
-            { key: 'profissionais', label: 'Profissionais' },
-            { key: 'batismo', label: 'Batismo' },
+            { key: 'rifas', label: 'Rifas', icon: 'ticket-outline' },
+            { key: 'missoes', label: 'Missões', icon: 'earth-outline' },
+            { key: 'profissionais', label: 'Profissionais', icon: 'briefcase-outline' },
+            { key: 'batismo', label: 'Batismo', icon: 'water-outline' },
           ]}
           activeKey={tab}
           onChange={setTab}

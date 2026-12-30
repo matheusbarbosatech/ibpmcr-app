@@ -13,6 +13,7 @@ export type AdminScope =
 export type AdminTab =
   | 'overview'
   | 'culto'
+  | 'louvores'
   | 'oracao'
   | 'pessoas'
   | 'avisos'
@@ -56,6 +57,7 @@ export const SCOPE_PROFILES: Record<AdminScope, ScopeProfile> = {
     allowedTabs: [
       'overview',
       'culto',
+      'louvores',
       'oracao',
       'pessoas',
       'avisos',
@@ -88,6 +90,7 @@ export const SCOPE_PROFILES: Record<AdminScope, ScopeProfile> = {
     allowedTabs: [
       'overview',
       'culto',
+      'louvores',
       'oracao',
       'pessoas',
       'avisos',
@@ -177,7 +180,7 @@ export const SCOPE_PROFILES: Record<AdminScope, ScopeProfile> = {
     badgeTone: 'blue',
     roleSummary: 'Liga/desliga selo AO VIVO, atualiza link do YouTube, alerta urgente, devocional e escalas de culto.',
     lgpdNote: 'Foco operacional de culto e transmissão — sem acesso a dados sigilosos ou financeiros.',
-    allowedTabs: ['overview', 'culto', 'escalas', 'avisos'],
+    allowedTabs: ['overview', 'culto', 'louvores', 'escalas', 'avisos'],
     canToggleLive: true,
     canToggleCantina: false,
     canViewConfidentialPrayer: false,

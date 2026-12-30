@@ -33,10 +33,11 @@ function HeaderRightActions() {
       <TouchableOpacity
         onPress={() => router.push('/buscar')}
         style={styles.searchIconBtn}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         accessibilityRole="button"
         accessibilityLabel="Pesquisar no aplicativo"
       >
-        <AppIcon name="search" size={16} color={colors.textInverse} />
+        <AppIcon name="search" size={18} color={colors.textInverse} />
       </TouchableOpacity>
 
       {isLeaderOrAdmin ? (
@@ -168,7 +169,7 @@ export default function TabLayout() {
         name="perfil"
         options={{
           title: 'Membro',
-          headerTitle: 'Membro & Contribuição',
+          headerTitle: 'Área do Membro',
           tabBarIcon: ({ color, focused }) => (
             <AppIcon
               name={focused ? 'person-circle' : 'person-circle-outline'}
@@ -218,8 +219,8 @@ const styles = StyleSheet.create({
     marginRight: spacing.md,
   },
   searchIconBtn: {
-    width: 32,
-    height: 32,
+    width: 40,
+    height: 40,
     borderRadius: radius.full,
     backgroundColor: 'rgba(255,255,255,0.12)',
     alignItems: 'center',

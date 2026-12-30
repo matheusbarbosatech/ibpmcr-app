@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { awardGamePoints } from '../lib/gameProgress';
 import { AppIcon, ScreenContainer, Card, Badge, Button, useToast } from '../components/ui';
+import { UnderlineTabs } from '../components/ui/UnderlineTabs';
 import { colors, spacing, radius, typography, fonts } from '../theme/tokens';
 
 const TRILHA_KEY = 'ibpmcr_primeiros_passos_v1';
@@ -112,30 +113,24 @@ export default function DevocionalScreen() {
   }
 
   return (
-    <ScreenContainer>
-      <View style={styles.hero}>
-        <Badge label="Alimento Diário • 3 Minutos" tone="gold" />
-        <Text style={styles.heroTitle}>Devocional & Primeiros Passos</Text>
-        <Text style={styles.heroSub}>
-          Comece o dia na Palavra, converse com os irmãos sobre a reflexão e mantenha sua ofensiva bíblica acesa.
-        </Text>
-        <View style={styles.tabRow}>
-          <TouchableOpacity
-            onPress={() => setTab('hoje')}
-            style={[styles.tabBtn, tab === 'hoje' && styles.tabBtnActive]}
-          >
-            <Text style={[styles.tabText, tab === 'hoje' && { color: '#FFFFFF' }]}>📖 Devocional</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => setTab('trilha')}
-            style={[styles.tabBtn, tab === 'trilha' && styles.tabBtnActive]}
-          >
-            <Text style={[styles.tabText, tab === 'trilha' && { color: '#FFFFFF' }]}>
-              🌱 Trilha 7 Dias ({doneDays.length}/7)
-            </Text>
-          </TouchableOpacity>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <UnderlineTabs<'hoje' | 'trilha'>
+        items={[
+          { key: 'hoje', label: 'Devocional de Hoje', icon: 'book-outline' },
+          { key: 'trilha', label: `Trilha 7 Dias (${doneDays.length}/7)`, icon: 'sparkles-outline' },
+        ]}
+        activeKey={tab}
+        onChange={setTab}
+      />
+
+      <ScreenContainer>
+        <View style={styles.hero}>
+          <Badge label="Alimento Diário • 3 Minutos" tone="gold" />
+          <Text style={styles.heroTitle}>Devocional & Primeiros Passos</Text>
+          <Text style={styles.heroSub}>
+            Comece o dia na Palavra, converse com os irmãos sobre a reflexão e mantenha sua ofensiva bíblica acesa.
+          </Text>
         </View>
-      </View>
 
       {tab === 'hoje' ? (
         <View style={{ gap: spacing.md }}>
@@ -249,6 +244,7 @@ export default function DevocionalScreen() {
         </View>
       )}
     </ScreenContainer>
+    </View>
   );
 }
 

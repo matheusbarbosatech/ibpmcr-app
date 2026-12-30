@@ -3,6 +3,7 @@ import { View, Text, TextInput, Image, TouchableOpacity, StyleSheet } from 'reac
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getPixQrCodeUrl } from '../lib/churchConfig';
 import { AppIcon, ScreenContainer, Card, Badge, Button, useToast } from '../components/ui';
+import { UnderlineTabs } from '../components/ui/UnderlineTabs';
 import { colors, spacing, radius, typography, fonts } from '../theme/tokens';
 
 const KIDS_STORAGE_KEY = 'ibpmcr_checkin_kids_v1';
@@ -131,32 +132,24 @@ export default function CheckinKidsScreen() {
   const ativos = store.checkins.filter((c) => !c.retiradoEm);
 
   return (
-    <ScreenContainer>
-      <View style={styles.hero}>
-        <Badge label="Segurança Infantil • IBPMCR Kids" tone="gold" />
-        <Text style={styles.heroTitle}>Check-in Seguro da Salinha</Text>
-        <Text style={styles.heroSub}>
-          Cadastre seus filhos uma única vez e gere um código exclusivo de retirada a cada culto. Somente quem apresentar o código no celular retira a criança.
-        </Text>
-        <View style={styles.tabRow}>
-          <TouchableOpacity
-            onPress={() => setTab('pais')}
-            style={[styles.tabBtn, tab === 'pais' && styles.tabBtnActive]}
-          >
-            <Text style={[styles.tabText, tab === 'pais' && { color: '#FFFFFF' }]}>
-              👨‍👩‍👧 Pais / Responsáveis
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => setTab('professora')}
-            style={[styles.tabBtn, tab === 'professora' && styles.tabBtnActive]}
-          >
-            <Text style={[styles.tabText, tab === 'professora' && { color: '#FFFFFF' }]}>
-              👩‍🏫 Recepção Salinha ({ativos.length})
-            </Text>
-          </TouchableOpacity>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <UnderlineTabs<'pais' | 'professora'>
+        items={[
+          { key: 'pais', label: 'Pais / Filhos', icon: 'people-outline' },
+          { key: 'professora', label: `Recepção (${ativos.length})`, icon: 'shield-checkmark-outline' },
+        ]}
+        activeKey={tab}
+        onChange={setTab}
+      />
+
+      <ScreenContainer>
+        <View style={styles.hero}>
+          <Badge label="Segurança Infantil • IBPMCR Kids" tone="gold" />
+          <Text style={styles.heroTitle}>Check-in Seguro da Salinha</Text>
+          <Text style={styles.heroSub}>
+            Cadastre seus filhos uma única vez e gere um código exclusivo de retirada a cada culto. Somente quem apresentar o código no celular retira a criança.
+          </Text>
         </View>
-      </View>
 
       {tab === 'pais' ? (
         <View style={{ gap: spacing.md }}>
@@ -301,6 +294,7 @@ export default function CheckinKidsScreen() {
         </View>
       )}
     </ScreenContainer>
+    </View>
   );
 }
 

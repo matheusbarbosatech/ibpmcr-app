@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Linking, Platform, StyleSheet } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Linking, Platform, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { supabase } from '../lib/supabase';
@@ -15,6 +15,7 @@ import {
 } from '../lib/adminPermissions';
 import {
   AppIcon,
+  AppIconName,
   ScreenContainer,
   Card,
   Badge,
@@ -22,6 +23,7 @@ import {
   EmptyState,
   useToast,
 } from '../components/ui';
+import { UnderlineTabs } from '../components/ui/UnderlineTabs';
 import { colors, spacing, radius, typography, layout } from '../theme/tokens';
 
 const VISITANTE_ETAPAS = ['novo', 'contato_feito', 'em_rca', 'integrado'] as const;
@@ -71,6 +73,17 @@ export default function AdminScreen() {
   const [lojaItens, setLojaItens] = useState<any[]>([]);
   const [lojaPedidos, setLojaPedidos] = useState<any[]>([]);
   const [checkinsKids, setCheckinsKids] = useState<any[]>([]);
+  const [louvoresLista, setLouvoresLista] = useState<any[]>([]);
+
+  // Formulário Louvores (Letras Completas da Igreja)
+  const [lvEditId, setLvEditId] = useState<string | null>(null);
+  const [lvTitulo, setLvTitulo] = useState('');
+  const [lvArtista, setLvArtista] = useState('');
+  const [lvVideo, setLvVideo] = useState('');
+  const [lvCat, setLvCat] = useState('Cultos 2026');
+  const [lvVersiculo, setLvVersiculo] = useState('');
+  const [lvLetra, setLvLetra] = useState('');
+  const [savingLouvor, setSavingLouvor] = useState(false);
 
   // Filtros rápidos
   const [filtroOracao, setFiltroOracao] = useState<'todos' | 'sigilo' | 'mural'>('todos');
@@ -143,7 +156,7 @@ export default function AdminScreen() {
     const canReadBirthdaysOrTeam = realProfile.canManageBirthdays || realProfile.canManageTeam || canReadSensitive;
     const canReadKids = realProfile.canManageKids || canReadSensitive;
 
-    const [a, e, o, gab, v, ie, perfisRes, c, esc, cfg, cItens, cPeds, lItens, lPeds, kidsRes] = await Promise.all([
+    const [a, e, o, gab, v, ie, perfisRes, c, esc, cfg, cItens, cPeds, lItens, lPeds, kidsRes, lvRes] = await Promise.all([
       supabase.from('avisos').select('*').order('criado_em', { ascending: false }),
       supabase.from('eventos').select('*').order('criado_em', { ascending: false }),
       canReadSensitive
@@ -174,6 +187,7 @@ export default function AdminScreen() {
       canReadKids
         ? supabase.from('checkin_kids').select('*').order('criado_em', { ascending: false }).limit(40)
         : Promise.resolve({ data: [] }),
+      supabase.from('louvores').select('*').order('ordem', { ascending: true }).order('criado_em', { ascending: false }),
     ]);
 
     if (a.data) setAvisos(a.data);
@@ -190,6 +204,7 @@ export default function AdminScreen() {
     if (lItens.data) setLojaItens(lItens.data);
     if (lPeds.data) setLojaPedidos(lPeds.data);
     if (kidsRes.data) setCheckinsKids(kidsRes.data);
+    if (lvRes.data) setLouvoresLista(lvRes.data);
 
     if (cfg.data) {
       setCfgAoVivo(!!cfg.data.culto_ao_vivo);
@@ -290,15 +305,15 @@ export default function AdminScreen() {
     );
   }
 
-  // Barra exclusiva do SuperAdmin (renderizada inclusive quando está simulando Membro bloqueado!)
+  // Barra exclusiva do SuperAdmin (100% responsiva no celular, sem cortar texto na borda!)
   const renderSuperAdminSimulator = () => {
     if (!isSuperAdmin) return null;
     return (
       <View style={styles.simBar}>
         <View style={styles.simHeaderRow}>
-          <View style={styles.rowInline}>
-            <Badge label="👑 MODO SUPERADMIN" tone="gold" />
-            <Text style={styles.simTitle}>Simular Visão de Cargo / Ministério:</Text>
+          <View style={styles.simTitleCol}>
+            <Badge label="MODO SUPERADMIN" tone="gold" />
+            <Text style={styles.simTitle}>Simular visão por cargo ou ministério:</Text>
           </View>
           {isSimulating ? (
             <TouchableOpacity onPress={() => setSimulatedScope(null)} style={styles.simResetBtn}>
@@ -306,7 +321,11 @@ export default function AdminScreen() {
             </TouchableOpacity>
           ) : null}
         </View>
-        <View style={styles.simChipsWrap}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.simChipsScroll}
+        >
           {SIMULATOR_SCOPES.map((sc) => {
             const sp = SCOPE_PROFILES[sc];
             const active = effectiveScope === sc;
@@ -320,12 +339,12 @@ export default function AdminScreen() {
                 style={[styles.simChip, active && styles.simChipActive]}
               >
                 <Text style={[styles.simChipText, active && styles.simChipTextActive]}>
-                  {sp.emoji} {sp.shortLabel}
+                  {sp.shortLabel}
                 </Text>
               </TouchableOpacity>
             );
           })}
-        </View>
+        </ScrollView>
       </View>
     );
   };
@@ -694,70 +713,121 @@ export default function AdminScreen() {
     else showToast('Culto Ao Vivo, Alerta & Devocional atualizados no app!', 'success');
   }
 
-  const allTabDefs: Record<AdminTab, { label: string }> = {
-    overview: { label: '📊 Visão Geral' },
-    culto: { label: cfgAoVivo ? '🔴 Culto & Live' : '📺 Culto & Alerta' },
-    oracao: { label: `🔒 Orações & Gabinete (${oracoes.length + gabinetes.length})` },
-    pessoas: { label: `🤝 Acolher & Pessoas (${visitantes.length + aniversariantes.length})` },
-    avisos: { label: `📢 Avisos & Agenda (${avisos.length + eventos.length})` },
-    cantina: { label: `🍽️ Cantina (${cantinaPedidos.length})` },
-    loja: { label: `🛍️ Lojinha & Bazar (${lojaPedidos.length})` },
-    kids: { label: `🧸 Salinha Kids (${kidsPresentes.length})` },
-    celulas: { label: `❤️ RCAs (${celulas.length})` },
-    escalas: { label: `📋 Escalas (${escalas.length})` },
-    equipe: { label: `🛡️ Equipe & Permissões (${perfisLista.length})` },
+  function extrairYoutubeIdAdmin(raw: string): string {
+    const s = (raw || '').trim();
+    if (!s) return '';
+    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+    const m = s.match(/(?:v=|youtu\.be\/|embed\/|live\/)([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : s;
+  }
+
+  async function salvarLouvor() {
+    if (!lvTitulo.trim() || !lvLetra.trim()) {
+      showToast('Preencha pelo menos o título do louvor e a letra completa.', 'error');
+      return;
+    }
+    setSavingLouvor(true);
+    const payload = {
+      titulo: lvTitulo.trim(),
+      artista: lvArtista.trim() || 'Ministério de Louvor IBPMCR',
+      video_id: extrairYoutubeIdAdmin(lvVideo),
+      categoria: lvCat,
+      versiculo: lvVersiculo.trim(),
+      letra_completa: lvLetra.trim(),
+      ativo: true,
+    };
+
+    const { error } = lvEditId
+      ? await supabase.from('louvores').update(payload).eq('id', lvEditId)
+      : await supabase.from('louvores').insert(payload);
+
+    setSavingLouvor(false);
+    if (error) {
+      if (error.message.includes('does not exist') || error.code === '42P01') {
+        showToast('Rode o arquivo supabase_v3_7_louvores.sql no SQL Editor do Supabase para ativar a tabela louvores.', 'error');
+      } else {
+        showToast(`Erro ao salvar louvor: ${error.message}`, 'error');
+      }
+      return;
+    }
+    showToast(lvEditId ? 'Louvor atualizado ao vivo no app!' : 'Novo louvor publicado ao vivo no app!', 'success');
+    setLvEditId(null);
+    setLvTitulo('');
+    setLvArtista('');
+    setLvVideo('');
+    setLvVersiculo('');
+    setLvLetra('');
+    carregarTudo();
+  }
+
+  async function excluirLouvor(id: string) {
+    const { error } = await supabase.from('louvores').delete().eq('id', id);
+    if (error) showToast(`Erro ao excluir: ${error.message}`, 'error');
+    else {
+      showToast('Louvor removido do repertório.', 'info');
+      carregarTudo();
+    }
+  }
+
+  const allTabDefs: Record<AdminTab, { label: string; icon: AppIconName }> = {
+    overview: { label: 'Visão Geral', icon: 'stats-chart-outline' },
+    culto: { label: cfgAoVivo ? 'Culto (Ao Vivo)' : 'Culto & Live', icon: 'videocam-outline' },
+    louvores: { label: `Louvores (${louvoresLista.length})`, icon: 'musical-notes-outline' },
+    oracao: { label: `Orações (${oracoes.length + gabinetes.length})`, icon: 'lock-closed-outline' },
+    pessoas: { label: `Pessoas (${visitantes.length + aniversariantes.length})`, icon: 'people-outline' },
+    avisos: { label: `Avisos (${avisos.length + eventos.length})`, icon: 'megaphone-outline' },
+    cantina: { label: `Cantina (${cantinaPedidos.length})`, icon: 'fast-food-outline' },
+    loja: { label: `Lojinha (${lojaPedidos.length})`, icon: 'storefront-outline' },
+    kids: { label: `Kids (${kidsPresentes.length})`, icon: 'happy-outline' },
+    celulas: { label: `RCAs (${celulas.length})`, icon: 'heart-outline' },
+    escalas: { label: `Escalas (${escalas.length})`, icon: 'clipboard-outline' },
+    equipe: { label: `Equipe (${perfisLista.length})`, icon: 'shield-checkmark-outline' },
   };
 
   const tabs = scopeProfile.allowedTabs.map((key) => ({
     key,
     label: allTabDefs[key].label,
+    icon: allTabDefs[key].icon,
   }));
 
   return (
-    <ScreenContainer maxWidth={layout.maxWidthAdmin}>
-      {/* BARRA EXCLUSIVA SUPERADMIN: SIMULADOR DE VISÃO POR CARGO/MINISTÉRIO */}
-      {renderSuperAdminSimulator()}
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {/* PADRÃO ÚNICO OPÇÃO A: UNDERLINE TABS HORIZONTAL DESLIZÁVEL NO TOPO (LIBERA ~250PX NO CELULAR!) */}
+      <UnderlineTabs<AdminTab>
+        items={tabs}
+        activeKey={tab}
+        onChange={setTab}
+        scrollable
+      />
 
-      {/* HERO DE COMANDO PERSONALIZADO POR CARGO */}
-      <View style={styles.adminHero}>
-        <View style={styles.adminHeroTextCol}>
-          <View style={styles.rowInline}>
-            <Badge label={`${scopeProfile.emoji} ${scopeProfile.label}`} tone={scopeProfile.badgeTone} />
-            {isSimulating ? <Badge label="SIMULAÇÃO ATIVA" tone="red" /> : null}
+      <ScreenContainer maxWidth={layout.maxWidthAdmin}>
+        {/* BARRA EXCLUSIVA SUPERADMIN: SIMULADOR DE VISÃO POR CARGO/MINISTÉRIO */}
+        {renderSuperAdminSimulator()}
+
+        {/* HERO DE COMANDO PERSONALIZADO POR CARGO */}
+        <View style={styles.adminHero}>
+          <View style={styles.adminHeroTextCol}>
+            <View style={styles.rowInline}>
+              <Badge label={scopeProfile.label} tone={scopeProfile.badgeTone} />
+              {isSimulating ? <Badge label="SIMULAÇÃO ATIVA" tone="red" /> : null}
+            </View>
+            <Text style={styles.heroTitle}>Central de Gestão IBPMCR</Text>
+            <Text style={styles.heroSub}>
+              {isSimulating
+                ? `Simulando como ${scopeProfile.label} (sua conta real: ${perfil?.nome_completo})`
+                : `Logado como ${perfil?.nome_completo} • ${scopeProfile.roleSummary}`}
+            </Text>
           </View>
-          <Text style={styles.heroTitle}>Central de Gestão IBPMCR</Text>
-          <Text style={styles.heroSub}>
-            {isSimulating
-              ? `Simulando como ${scopeProfile.label} (sua conta real: ${perfil?.nome_completo})`
-              : `Logado como ${perfil?.nome_completo} • ${scopeProfile.roleSummary}`}
-          </Text>
+          <View style={styles.adminHeroActions}>
+            <Button label="Atualizar" icon="refresh" variant="white" onPress={carregarTudo} />
+            <Button
+              label="Ir ao App"
+              icon="home-outline"
+              variant="primary"
+              onPress={() => router.push('/inicio')}
+            />
+          </View>
         </View>
-        <View style={styles.adminHeroActions}>
-          <Button label="Atualizar" icon="refresh" variant="white" onPress={carregarTudo} />
-          <Button
-            label="Ir ao App"
-            icon="home-outline"
-            variant="primary"
-            onPress={() => router.push('/inicio')}
-          />
-        </View>
-      </View>
-
-      {/* NAVEGAÇÃO POR ABAS FILTRADAS PELO MINISTÉRIO */}
-      <View style={styles.tabsWrap}>
-        {tabs.map((t) => {
-          const active = tab === t.key;
-          return (
-            <TouchableOpacity
-              key={t.key}
-              onPress={() => setTab(t.key)}
-              style={[styles.tabPill, active && styles.tabPillActive]}
-            >
-              <Text style={[styles.tabPillText, active && styles.tabPillTextActive]}>{t.label}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
 
       {/* =====================================================================
           ABA 1 — VISÃO GERAL (COCKPIT DE COMANDO PERSONALIZADO POR CARGO)
@@ -1797,7 +1867,151 @@ export default function AdminScreen() {
           </View>
         </Card>
       ) : null}
+
+      {/* =====================================================================
+          NOVA ABA — LOUVORES & REPERTÓRIO (LETRAS COMPLETAS EDITÁVEIS AO VIVO)
+         ===================================================================== */}
+      {tab === 'louvores' && scopeProfile.allowedTabs.includes('louvores') ? (
+        <View style={styles.twoCol}>
+          <Card style={styles.colCard}>
+            <Badge label="Ministério de Louvor • Ao Vivo no App" tone="gold" />
+            <Text style={styles.cardTitle}>
+              {lvEditId ? 'Editar Louvor Cadastrado' : 'Cadastrar Letra Completa'}
+            </Text>
+            <Text style={styles.sub}>
+              Cole a letra completa usada no telão da igreja (separe estrofes com linha em branco; opcionalmente use [VERSO], [REFRÃO], [PONTE]). Aparece na hora em todos os apps!
+            </Text>
+
+            <TextInput
+              style={styles.input}
+              placeholder="Título do louvor (ex: Tua Presença Vale Mais)"
+              placeholderTextColor={colors.textMuted}
+              value={lvTitulo}
+              onChangeText={setLvTitulo}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Artista / Ministério (ex: Os Bravos • IBPMCR)"
+              placeholderTextColor={colors.textMuted}
+              value={lvArtista}
+              onChangeText={setLvArtista}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Link ou ID do YouTube (ex: https://youtu.be/PWr-EqPhPL8)"
+              placeholderTextColor={colors.textMuted}
+              value={lvVideo}
+              onChangeText={setLvVideo}
+              autoCapitalize="none"
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Versículo referência (opcional — ex: Salmos 84:10)"
+              placeholderTextColor={colors.textMuted}
+              value={lvVersiculo}
+              onChangeText={setLvVersiculo}
+            />
+
+            <View style={styles.chipsList}>
+              {['Cultos 2026', 'Adoração', 'Celebração', 'Harpa Cristã'].map((c) => {
+                const on = lvCat === c;
+                return (
+                  <TouchableOpacity
+                    key={c}
+                    onPress={() => setLvCat(c)}
+                    style={[styles.presetBtn, on && styles.presetBtnActive]}
+                  >
+                    <Text style={[styles.presetBtnText, on && styles.presetBtnTextActive]}>{c}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <TextInput
+              style={[styles.input, { minHeight: 160, textAlignVertical: 'top' }]}
+              placeholder={'[VERSO 1]\nCole aqui a primeira estrofe...\n\n[REFRÃO]\nCole aqui o refrão completo...'}
+              placeholderTextColor={colors.textMuted}
+              value={lvLetra}
+              onChangeText={setLvLetra}
+              multiline
+            />
+
+            <View style={styles.rowInline}>
+              <Button
+                label={lvEditId ? 'Salvar Alterações' : 'Publicar Louvor no App'}
+                icon="musical-notes-outline"
+                variant="primary"
+                loading={savingLouvor}
+                onPress={salvarLouvor}
+                style={{ flex: 1 }}
+              />
+              {lvEditId ? (
+                <Button
+                  label="Cancelar"
+                  variant="outline"
+                  onPress={() => {
+                    setLvEditId(null);
+                    setLvTitulo('');
+                    setLvArtista('');
+                    setLvVideo('');
+                    setLvVersiculo('');
+                    setLvLetra('');
+                  }}
+                />
+              ) : null}
+            </View>
+          </Card>
+
+          <Card style={styles.colCard}>
+            <Text style={styles.cardTitle}>
+              Repertório Oficial no Banco ({louvoresLista.length})
+            </Text>
+            <Text style={styles.sub}>
+              Os 8 hinos da Harpa Cristã já vêm 100% integrais no app. Os louvores cadastrados aqui aparecem no topo da aba Louvores com selo "Letra Integral".
+            </Text>
+            <View style={styles.listGap}>
+              {louvoresLista.length === 0 ? (
+                <EmptyState
+                  icon="musical-notes-outline"
+                  title="Nenhum louvor extra no banco ainda"
+                  description="Cadastre ao lado a letra completa de qualquer música cantada na IBPMCR — ela sincroniza na hora!"
+                />
+              ) : (
+                louvoresLista.map((lv) => (
+                  <View key={lv.id} style={styles.itemRow}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={styles.itemTitle}>{lv.titulo}</Text>
+                      <Text style={styles.sub}>
+                        {lv.artista} • {lv.categoria} {lv.video_id ? `• YT: ${lv.video_id}` : ''}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setLvEditId(lv.id);
+                        setLvTitulo(lv.titulo || '');
+                        setLvArtista(lv.artista || '');
+                        setLvVideo(lv.video_id || '');
+                        setLvCat(lv.categoria || 'Cultos 2026');
+                        setLvVersiculo(lv.versiculo || '');
+                        setLvLetra(lv.letra_completa || '');
+                        showToast('Louvor carregado no formulário para edição.', 'info');
+                      }}
+                      style={styles.delBtn}
+                    >
+                      <AppIcon name="document-text-outline" size={18} color={colors.navy} />
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => excluirLouvor(lv.id)} style={styles.delBtn}>
+                      <AppIcon name="trash-outline" size={18} color={colors.danger} />
+                    </TouchableOpacity>
+                  </View>
+                ))
+              )}
+            </View>
+          </Card>
+        </View>
+      ) : null}
     </ScreenContainer>
+    </View>
   );
 }
 
@@ -1815,16 +2029,24 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
-  simTitle: { fontSize: 13, fontWeight: '700', color: '#FDE68A' },
+  simTitleCol: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 5,
+    flexShrink: 1,
+    width: '100%',
+  },
+  simTitle: { fontSize: 12.5, fontWeight: '700', color: '#FDE68A', flexShrink: 1 },
   simResetBtn: {
     paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: radius.full,
     backgroundColor: colors.heartRed,
   },
   simResetText: { fontSize: 11, fontWeight: '800', color: '#FFF' },
+  simChipsScroll: { flexDirection: 'row', gap: 6, paddingVertical: 2 },
   simChipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   simChip: {
     paddingHorizontal: 10,

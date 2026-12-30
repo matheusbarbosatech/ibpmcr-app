@@ -28,6 +28,7 @@ import {
   ErrorState,
   useToast,
 } from '../../components/ui';
+import { UnderlineTabs } from '../../components/ui/UnderlineTabs';
 import { colors, spacing, radius, typography, fonts } from '../../theme/tokens';
 
 const HERO_IMG_CULTO = require('../../assets/hero/hero_culto.jpg');
@@ -405,30 +406,20 @@ export default function InicioScreen() {
       </ScrollView>
 
       {/* =====================================================================
-          BLOCO 3 — CHIPS DE FILTRO DO FEED (ESTILO PIB CURITIBA)
+          BLOCO 3 — ABAS PADRONIZADAS DO FEED (OPÇÃO A — UNDERLINE TABS)
          ===================================================================== */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filterStrip}
-      >
-        {FEED_CHIPS.map((chip) => {
-          const active = feedFilter === chip.id;
-          return (
-            <TouchableOpacity
-              key={chip.id}
-              activeOpacity={0.85}
-              onPress={() => setFeedFilter(chip.id)}
-              style={[styles.filterChip, active && styles.filterChipActive]}
-              accessibilityRole="button"
-            >
-              <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
-                {chip.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      <UnderlineTabs<FeedFilter>
+        embedded
+        items={[
+          { key: 'destaques', label: 'Destaques', icon: 'sparkles-outline' },
+          { key: 'avisos', label: 'Avisos', icon: 'megaphone-outline' },
+          { key: 'devocional', label: 'Devocional', icon: 'book-outline' },
+          { key: 'enquete', label: 'Enquete', icon: 'stats-chart-outline' },
+          { key: 'horarios', label: 'Horários', icon: 'time-outline' },
+        ]}
+        activeKey={feedFilter}
+        onChange={setFeedFilter}
+      />
 
       {/* =====================================================================
           BLOCO 4 — FEED LIMPO & RESPIRÁVEL CONFORME O FILTRO

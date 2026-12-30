@@ -344,7 +344,7 @@ export default function BuscarScreen() {
       <Text style={styles.countText}>
         {query.trim()
           ? `${results.length} resultado(s) para "${query.trim()}"`
-          : 'Acesso rápido a tudo no SuperApp IBPMCR'}
+          : 'Acesso rápido a tudo no App da IBPMCR'}
       </Text>
 
       <View style={{ gap: spacing.sm }}>

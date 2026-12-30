@@ -26,6 +26,7 @@ import {
   AppModal,
   useToast,
 } from '../components/ui';
+import { UnderlineTabs } from '../components/ui/UnderlineTabs';
 import { colors, spacing, radius, typography, fonts } from '../theme/tokens';
 
 type LojaCategoria = 'todos' | 'camisa' | 'ebd' | 'bazar';
@@ -283,34 +284,27 @@ export default function LojaScreen() {
   }
 
   return (
-    <ScreenContainer>
-      {/* HERO LOJINHA & BAZAR */}
-      <View style={styles.hero}>
-        <Badge label="RETIRADA NO TEMPLO • 0% TAXA" tone="gold" />
-        <Text style={styles.heroTitle}>Lojinha, EBD &amp; Bazar Solidário</Text>
-        <Text style={styles.heroSub}>
-          Encomende camisas da igreja, revistas da EBD e garanta peças únicas do nosso Bazar Beneficente. 100% do valor vai direto para a obra (Missões Piauí, Salinha Kids e Ação Social).
-        </Text>
-      </View>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <UnderlineTabs<LojaCategoria>
+        items={[
+          { key: 'todos', label: 'Tudo', icon: 'grid-outline' },
+          { key: 'camisa', label: 'Camisas', icon: 'bag-handle-outline' },
+          { key: 'ebd', label: 'EBD & Livros', icon: 'book-outline' },
+          { key: 'bazar', label: 'Bazar', icon: 'heart-outline' },
+        ]}
+        activeKey={cat}
+        onChange={setCat}
+      />
 
-      {/* FILTRO DE CATEGORIAS */}
-      <View style={styles.tabsRow}>
-        {(['todos', 'camisa', 'ebd', 'bazar'] as LojaCategoria[]).map((c) => {
-          const active = cat === c;
-          return (
-            <TouchableOpacity
-              key={c}
-              onPress={() => setCat(c)}
-              style={[styles.catChip, active && styles.catChipActive]}
-              accessibilityRole="button"
-            >
-              <Text style={[styles.catChipText, active && styles.catChipTextActive]}>
-                {CAT_LABELS[c]}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      <ScreenContainer>
+        {/* HERO LOJINHA & BAZAR */}
+        <View style={styles.hero}>
+          <Badge label="RETIRADA NO TEMPLO • 0% TAXA" tone="gold" />
+          <Text style={styles.heroTitle}>Lojinha, EBD &amp; Bazar Solidário</Text>
+          <Text style={styles.heroSub}>
+            Encomende camisas da igreja, revistas da EBD e garanta peças únicas do nosso Bazar Beneficente. 100% do valor vai direto para a obra (Missões Piauí, Salinha Kids e Ação Social).
+          </Text>
+        </View>
 
       {/* LISTA DE PRODUTOS */}
       <View style={styles.listGap}>
@@ -490,6 +484,7 @@ export default function LojaScreen() {
         ) : null}
       </AppModal>
     </ScreenContainer>
+    </View>
   );
 }
 

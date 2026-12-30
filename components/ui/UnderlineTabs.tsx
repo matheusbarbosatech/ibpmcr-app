@@ -14,19 +14,25 @@ interface UnderlineTabsProps<T extends string> {
   activeKey: T;
   onChange: (key: T) => void;
   scrollable?: boolean;
+  /** Usa bordas arredondadas sutis quando embutido dentro de um feed (ex.: Início) */
+  embedded?: boolean;
 }
 
 /**
- * Barra de navegação minimalista com linha inferior (padrão Material 3 / YouTube / Instagram):
- * Substitui blocos de botões arredondados soltos no meio das telas!
+ * Padrão Único de Navegação (Opção A — Google Material Design 3 Primary Tabs / YouTube):
+ * - Barra branca limpa com indicador carmesim arredondado de 3px na base da aba ativa.
+ * - Altura tocável >= 48dp (WCAG 2.2 / Material 3 / Apple HIG).
+ * - Scroll horizontal suave automático a partir de 4 abas (nunca trunca palavras nem quebra em 2 linhas).
  */
 export function UnderlineTabs<T extends string>({
   items,
   activeKey,
   onChange,
   scrollable,
+  embedded = false,
 }: UnderlineTabsProps<T>) {
-  const useScroll = scrollable ?? items.length > 4;
+  // A partir de 4 abas ativa scroll horizontal suave automaticamente (acaba com cortes tipo "Testem...")
+  const useScroll = scrollable ?? items.length >= 4;
 
   const renderItem = (item: UnderlineTabItem<T>) => {
     const active = item.key === activeKey;
@@ -34,35 +40,37 @@ export function UnderlineTabs<T extends string>({
       <TouchableOpacity
         key={item.key}
         onPress={() => onChange(item.key)}
-        activeOpacity={0.75}
+        activeOpacity={0.72}
         style={[
           styles.tabItem,
           !useScroll && { flex: 1 },
-          active && styles.tabItemActive,
         ]}
         accessibilityRole="tab"
         accessibilityState={{ selected: active }}
       >
-        {item.icon ? (
-          <AppIcon
-            name={item.icon}
-            size={15}
-            color={active ? colors.heartRed : colors.textMuted}
-          />
-        ) : null}
-        <Text
-          style={[styles.tabText, active && styles.tabTextActive]}
-          numberOfLines={1}
-        >
-          {item.label}
-        </Text>
+        <View style={styles.tabInner}>
+          {item.icon ? (
+            <AppIcon
+              name={item.icon}
+              size={16}
+              color={active ? colors.heartRed : colors.textMuted}
+            />
+          ) : null}
+          <Text
+            style={[styles.tabText, active && styles.tabTextActive]}
+            numberOfLines={1}
+          >
+            {item.label}
+          </Text>
+        </View>
+        {active ? <View style={styles.activeIndicator} /> : null}
       </TouchableOpacity>
     );
   };
 
   if (useScroll) {
     return (
-      <View style={styles.bar}>
+      <View style={[styles.bar, embedded && styles.barEmbedded]}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -74,7 +82,11 @@ export function UnderlineTabs<T extends string>({
     );
   }
 
-  return <View style={[styles.bar, styles.fixedRow]}>{items.map(renderItem)}</View>;
+  return (
+    <View style={[styles.bar, styles.fixedRow, embedded && styles.barEmbedded]}>
+      {items.map(renderItem)}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -83,33 +95,48 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  barEmbedded: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    marginHorizontal: -spacing.lg,
+  },
   fixedRow: {
     flexDirection: 'row',
   },
   scrollContent: {
     paddingHorizontal: spacing.sm,
-    gap: 4,
+    gap: 2,
   },
   tabItem: {
+    minHeight: 48,
+    paddingHorizontal: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  tabInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    borderBottomWidth: 2.5,
-    borderBottomColor: 'transparent',
-  },
-  tabItemActive: {
-    borderBottomColor: colors.heartRed,
+    gap: 6,
   },
   tabText: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '600',
     color: colors.textMuted,
   },
   tabTextActive: {
     fontWeight: '800',
     color: colors.heartRed,
+  },
+  activeIndicator: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 0,
+    height: 3,
+    borderTopLeftRadius: 3,
+    borderTopRightRadius: 3,
+    backgroundColor: colors.heartRed,
   },
 });

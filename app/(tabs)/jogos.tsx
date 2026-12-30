@@ -24,6 +24,7 @@ import {
   RCA_RANKING_SEED,
 } from '../../lib/gameProgress';
 import { AppIcon, ScreenContainer, Card, Badge, useToast } from '../../components/ui';
+import { UnderlineTabs } from '../../components/ui/UnderlineTabs';
 import { colors, spacing, radius, typography, fonts } from '../../theme/tokens';
 
 type HubMode = 'adultos' | 'kids' | 'ranking';
@@ -69,59 +70,42 @@ export default function JogosScreen() {
   })).sort((a, b) => b.xpTotal - a.xpTotal);
 
   return (
-    <ScreenContainer>
-      {/* HERO GAMIFICAÇÃO + OFENSIVA 🔥 */}
-      <View style={styles.hero}>
-        <View style={styles.heroTop}>
-          <View>
-            <Text style={styles.heroOverline}>IBPMCR JOGOS • PALAVRA EM AÇÃO</Text>
-            <Text style={styles.heroTitle}>Jogos Bíblicos para Toda Família</Text>
-          </View>
-        </View>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <UnderlineTabs<HubMode>
+        items={[
+          { key: 'adultos', label: 'Adultos', icon: 'bulb-outline' },
+          { key: 'kids', label: 'Salinha Kids', icon: 'happy-outline' },
+          { key: 'ranking', label: 'Ranking RCAs', icon: 'trophy-outline' },
+        ]}
+        activeKey={hubMode}
+        onChange={setHubMode}
+      />
 
-        <View style={styles.statsRow}>
-          <View style={styles.statBox}>
-            <Text style={styles.statVal}>🔥 {progress.streak}</Text>
-            <Text style={styles.statLbl}>Dias seguidos</Text>
+      <ScreenContainer>
+        {/* HERO GAMIFICAÇÃO + OFENSIVA */}
+        <View style={styles.hero}>
+          <View style={styles.heroTop}>
+            <View>
+              <Text style={styles.heroOverline}>IBPMCR JOGOS • PALAVRA EM AÇÃO</Text>
+              <Text style={styles.heroTitle}>Jogos Bíblicos para Toda Família</Text>
+            </View>
           </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statVal}>⚡ {progress.xp}</Text>
-            <Text style={styles.statLbl}>XP Bíblico</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statVal}>⭐ {progress.kidsEstrelas}</Text>
-            <Text style={styles.statLbl}>Estrelas Kids</Text>
-          </View>
-        </View>
 
-        {/* SELETOR DE MODO */}
-        <View style={styles.modeTabs}>
-          <TouchableOpacity
-            onPress={() => setHubMode('adultos')}
-            style={[styles.modeTab, hubMode === 'adultos' && styles.modeTabActive]}
-          >
-            <Text style={[styles.modeTabText, hubMode === 'adultos' && styles.modeTabTextActive]}>
-              🧠 Adultos
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => setHubMode('kids')}
-            style={[styles.modeTab, hubMode === 'kids' && styles.modeTabActive]}
-          >
-            <Text style={[styles.modeTabText, hubMode === 'kids' && styles.modeTabTextActive]}>
-              🧸 Salinha Kids
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => setHubMode('ranking')}
-            style={[styles.modeTab, hubMode === 'ranking' && styles.modeTabActive]}
-          >
-            <Text style={[styles.modeTabText, hubMode === 'ranking' && styles.modeTabTextActive]}>
-              🏆 RCAs
-            </Text>
-          </TouchableOpacity>
+          <View style={styles.statsRow}>
+            <View style={styles.statBox}>
+              <Text style={styles.statVal}>🔥 {progress.streak}</Text>
+              <Text style={styles.statLbl}>Dias seguidos</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={styles.statVal}>⚡ {progress.xp}</Text>
+              <Text style={styles.statLbl}>XP Bíblico</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={styles.statVal}>⭐ {progress.kidsEstrelas}</Text>
+              <Text style={styles.statLbl}>Estrelas Kids</Text>
+            </View>
+          </View>
         </View>
-      </View>
 
       {/* ===================== MODO ADULTOS & JOVENS ===================== */}
       {hubMode === 'adultos' ? (
@@ -264,6 +248,7 @@ export default function JogosScreen() {
         </View>
       ) : null}
     </ScreenContainer>
+    </View>
   );
 }
 

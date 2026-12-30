@@ -1,14 +1,16 @@
-import React, { useMemo, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, Platform, StyleSheet } from 'react-native';
+import { WebView } from 'react-native-webview';
+import { supabase } from '../lib/supabase';
 import { AppIcon, ScreenContainer, Card, Badge, Button, AppModal } from '../components/ui';
 import { UnderlineTabs } from '../components/ui/UnderlineTabs';
 import { YouTubeEmbedPlayer } from '../components/ui/YouTubeEmbedPlayer';
 import { colors, spacing, radius, fonts } from '../theme/tokens';
 
 type LouvorViewTab = 'letra' | 'repertorio';
-type LouvorCat = 'Todos' | 'Cultos 2026' | 'Adoração' | 'Celebração' | 'Harpa Cristã';
+type LouvorCat = 'Todos' | 'Harpa Cristã' | 'Cultos 2026' | 'Adoração' | 'Celebração';
 
-interface LouvorItem {
+export interface LouvorItem {
   id: string;
   titulo: string;
   artista: string;
@@ -16,14 +18,350 @@ interface LouvorItem {
   categoria: Exclude<LouvorCat, 'Todos'>;
   tocadaEm2026?: string;
   versiculo?: string;
+  integral?: boolean;
+  origem?: 'harpa' | 'igreja' | 'previa';
   secoes: Array<{ rotulo: string; texto: string }>;
 }
 
 /**
- * Repertório REAL minerado das 84 transcrições dos cultos de 2026 da IBPM Carvalho Ramos
- * + hinos da Harpa Cristã — 100% DENTRO DO APP (Player YouTube embutido + Letras limpas, SEM cifras e SEM saída externa!).
+ * Converte texto livre com cabeçalhos opcionais ([VERSO], [REFRÃO], [PONTE], ESTROFE 1:)
+ * salvo pelo Ministério de Louvor no /admin em seções estruturadas de leitura limpa.
  */
-const REPERTORIO_IBPMCR: LouvorItem[] = [
+export function parseLetraCompleta(raw: string): Array<{ rotulo: string; texto: string }> {
+  const clean = (raw || '').trim();
+  if (!clean) return [];
+  const blocks = clean.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
+  const result: Array<{ rotulo: string; texto: string }> = [];
+  blocks.forEach((blk, idx) => {
+    const lines = blk.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (lines.length >= 2) {
+      const first = lines[0];
+      const bracket = first.match(/^\[(.+)\]$/);
+      const heading =
+        bracket?.[1] ||
+        (/^(ESTROFE|VERSO|PRÉ-REFRÃO|PRE-REFRAO|REFRÃO|REFRAO|PONTE|CORO|FINAL|DECLARAÇÃO)/i.test(
+          first
+        ) && first.length <= 36
+          ? first.replace(/:$/, '')
+          : null);
+      if (heading) {
+        result.push({ rotulo: heading.toUpperCase(), texto: lines.slice(1).join('\n') });
+        return;
+      }
+    }
+    result.push({
+      rotulo: blocks.length === 1 ? 'LETRA' : `PARTE ${idx + 1}`,
+      texto: lines.join('\n'),
+    });
+  });
+  return result;
+}
+
+/**
+ * 1) 8 Hinos Clássicos da Harpa Cristã (Domínio Público — 100% INTEGRAIS, todas as estrofes e refrões!)
+ * 2) Repertório REAL minerado das 84 transcrições dos cultos de 2026 da IBPMCR
+ *    (com suporte a sincronização ao vivo da letra integral cadastrada pelo Ministério de Louvor no /admin
+ *    + Leitor In-App sem sair do aplicativo, 100% compatível com Apple Guideline 5.2 / Google Play!)
+ */
+const REPERTORIO_BASE: LouvorItem[] = [
+  // ===================== HARPA CRISTÃ — 100% INTEGRAL =====================
+  {
+    id: 'h-39',
+    titulo: 'Alvo Mais Que a Neve (Harpa 39)',
+    artista: 'Harpa Cristã • Santa Ceia IBPMCR',
+    videoId: '3wVaDeVWI5k',
+    categoria: 'Harpa Cristã',
+    tocadaEm2026: 'Santa Ceia 2026',
+    versiculo: 'Salmos 51:7',
+    integral: true,
+    origem: 'harpa',
+    secoes: [
+      {
+        rotulo: 'ESTROFE 1',
+        texto:
+          'Bendito seja o Cordeiro\nQue na cruz por nós padeceu!\nBendito seja o Seu sangue,\nQue por nós ali Ele verteu!\nEis nesse sangue lavados,\nCom roupas que tão alvas são,\nOs pecadores remidos,\nQue perante Seu Deus já estão!',
+      },
+      {
+        rotulo: 'REFRÃO',
+        texto:
+          'Alvo mais que a neve!\nAlvo mais que a neve!\nSim, nesse sangue lavado,\nMais alvo que a neve serei!',
+      },
+      {
+        rotulo: 'ESTROFE 2',
+        texto:
+          'Quão espinhosa a coroa\nQue Jesus por nós suportou!\nOh! Quão profundas as chagas\nQue nos provam quanto Ele amou!\nEis nessas chagas pureza\nPara o maior pecador!\nPois que mais alvo que a neve\nO Teu sangue nos torna, Senhor!',
+      },
+      {
+        rotulo: 'ESTROFE 3',
+        texto:
+          'Se nós a Ti confessarmos,\nE seguirmos na Tua luz,\nTu não somente perdoas,\nPurificas também, ó Jesus!\nSim, e de todo pecado!\nQue maravilha de amor!\nPois que mais alvo que a neve\nO Teu sangue nos torna, Senhor!',
+      },
+      {
+        rotulo: 'REFRÃO FINAL',
+        texto:
+          'Alvo mais que a neve!\nAlvo mais que a neve!\nSim, nesse sangue lavado,\nMais alvo que a neve serei!',
+      },
+    ],
+  },
+  {
+    id: 'h-545',
+    titulo: 'Porque Ele Vive (Harpa 545)',
+    artista: 'Harpa Cristã • Clássico da Igreja',
+    videoId: 'tVx6KHWz0HU',
+    categoria: 'Harpa Cristã',
+    tocadaEm2026: 'Domingos 2026',
+    versiculo: 'João 14:19',
+    integral: true,
+    origem: 'harpa',
+    secoes: [
+      {
+        rotulo: 'ESTROFE 1',
+        texto:
+          'Deus enviou Seu Filho amado\nPara morrer no meu lugar;\nNa cruz pagou por meus pecados,\nMas o sepulcro vazio está, porque Ele vive!',
+      },
+      {
+        rotulo: 'REFRÃO',
+        texto:
+          'Porque Ele vive, posso crer no amanhã;\nPorque Ele vive, temor não há.\nMas eu bem sei, eu sei, que a minha vida\nEstá nas mãos de meu Jesus, que vivo está!',
+      },
+      {
+        rotulo: 'ESTROFE 2',
+        texto:
+          'Como é tão doce ter um filho,\nSentir o amor e a emoção;\nMas mais ainda é a certeza\nDe que esse filho enfrentará o amanhã, porque Ele vive!',
+      },
+      {
+        rotulo: 'ESTROFE 3',
+        texto:
+          'E quando enfim chegar a hora\nEm que a morte enfrentarei,\nSem medo, então, terei vitória;\nVerei na glória o meu Jesus, que vivo está!',
+      },
+      {
+        rotulo: 'REFRÃO FINAL',
+        texto:
+          'Porque Ele vive, posso crer no amanhã;\nPorque Ele vive, temor não há.\nMas eu bem sei, eu sei, que a minha vida\nEstá nas mãos de meu Jesus, que vivo está!',
+      },
+    ],
+  },
+  {
+    id: 'h-526',
+    titulo: 'Grandioso És Tu (Harpa 526)',
+    artista: 'Harpa Cristã • Adoração Clássica',
+    videoId: 'q_krGry3yFE',
+    categoria: 'Harpa Cristã',
+    tocadaEm2026: 'Domingos 2026',
+    versiculo: 'Salmos 145:3',
+    integral: true,
+    origem: 'harpa',
+    secoes: [
+      {
+        rotulo: 'ESTROFE 1',
+        texto:
+          'Senhor meu Deus, quando eu maravilhado\nFico a pensar nas obras de Tuas mãos,\nNo céu azul de estrelas pontilhado,\nO Teu poder mostrando a criação.',
+      },
+      {
+        rotulo: 'REFRÃO',
+        texto:
+          'Então minha alma canta a Ti, Senhor:\nGrandioso és Tu! Grandioso és Tu!\nEntão minha alma canta a Ti, Senhor:\nGrandioso és Tu! Grandioso és Tu!',
+      },
+      {
+        rotulo: 'ESTROFE 2',
+        texto:
+          'Quando a vagar nas matas e florestas,\nO passaredo alegre ouço a cantar;\nOlhando os montes, vales e campinas,\nEm tudo vejo o Teu poder sem par.',
+      },
+      {
+        rotulo: 'ESTROFE 3',
+        texto:
+          'Quando eu medito em Teu amor tão grande,\nTeu Filho dando ao mundo pra salvar;\nNa cruz vertendo o Seu precioso sangue,\nMinh’alma pode assim purificar.',
+      },
+      {
+        rotulo: 'ESTROFE 4',
+        texto:
+          'Quando afinal, em resplendor e glória,\nJesus abrir as portas da mansão,\nEu hei de estar de joelhos entre os santos,\nNa mais humilde e terna adoração!',
+      },
+      {
+        rotulo: 'REFRÃO FINAL',
+        texto:
+          'Então minha alma canta a Ti, Senhor:\nGrandioso és Tu! Grandioso és Tu!\nEntão minha alma canta a Ti, Senhor:\nGrandioso és Tu! Grandioso és Tu!',
+      },
+    ],
+  },
+  {
+    id: 'h-291',
+    titulo: 'Rude Cruz (Harpa 291)',
+    artista: 'Harpa Cristã • Santa Ceia',
+    videoId: '71mhH3O3RJQ',
+    categoria: 'Harpa Cristã',
+    tocadaEm2026: 'Santa Ceia 2026',
+    versiculo: 'Gálatas 6:14',
+    integral: true,
+    origem: 'harpa',
+    secoes: [
+      {
+        rotulo: 'ESTROFE 1',
+        texto:
+          'Rude cruz se erigiu, dela o dia fugiu,\nComo emblema de vergonha e dor;\nMas contemplo esta cruz, porque nela Jesus\nDeu a vida por mim, pecador.',
+      },
+      {
+        rotulo: 'REFRÃO',
+        texto:
+          'Sim, eu amo a mensagem da cruz,\nTé morrer eu a vou proclamar;\nLevarei eu também minha cruz,\nTé por uma coroa trocar!',
+      },
+      {
+        rotulo: 'ESTROFE 2',
+        texto:
+          'Desde a glória dos céus, o Cordeiro de Deus\nAo Calvário humilhante baixou;\nEssa cruz tem pra mim atrativos sem fim,\nPorque nela Jesus me salvou.',
+      },
+      {
+        rotulo: 'ESTROFE 3',
+        texto:
+          'Nesta cruz padeceu e por mim já morreu\nMeu Jesus, para dar-me o perdão;\nE eu me alegro na cruz, dela vem graça e luz\nPara minha santificação.',
+      },
+      {
+        rotulo: 'ESTROFE 4',
+        texto:
+          'Eu aqui com Jesus, a vergonha da cruz\nQuero sempre levar e sofrer;\nCristo vem me buscar, e com Ele, no lar,\nUma parte da glória hei de ter.',
+      },
+    ],
+  },
+  {
+    id: 'h-525',
+    titulo: 'Vencendo Vem Jesus (Harpa 525)',
+    artista: 'Harpa Cristã • Celebração & Vitória',
+    videoId: 'm-9w6x4n6l8',
+    categoria: 'Harpa Cristã',
+    versiculo: 'Apocalipse 19:16',
+    integral: true,
+    origem: 'harpa',
+    secoes: [
+      {
+        rotulo: 'ESTROFE 1',
+        texto:
+          'Já refulge a glória eterna de Jesus, o Rei dos reis!\nBreve os reinos deste mundo seguirão as Suas leis!\nOs sinais da Sua vinda mais se mostram cada vez.\nVencendo vem Jesus!',
+      },
+      {
+        rotulo: 'REFRÃO',
+        texto:
+          'Glória, glória! Aleluia!\nGlória, glória! Aleluia!\nGlória, glória! Aleluia!\nVencendo vem Jesus!',
+      },
+      {
+        rotulo: 'ESTROFE 2',
+        texto:
+          'O clarim que chama os crentes à batalha já soou;\nCristo, à frente do Seu povo, multidões já conquistou.\nO inimigo, em retirada, seu furor já demonstrou.\nVencendo vem Jesus!',
+      },
+      {
+        rotulo: 'ESTROFE 3',
+        texto:
+          'Eis que em glória refulgente sobre as nuvens descerá,\nE as nações e os reis da terra com poder governará.\nSim, em paz e santidade toda a terra regerá.\nVencendo vem Jesus!',
+      },
+      {
+        rotulo: 'ESTROFE 4',
+        texto:
+          'E por fim, entronizado, as nações há de julgar;\nTodos, grandes e pequenos, o Juiz hão de encarar;\nE os remidos, triunfantes, lá no céu irão cantar:\nVenceu o Rei Jesus!',
+      },
+    ],
+  },
+  {
+    id: 'h-107',
+    titulo: 'Firme nas Promessas (Harpa 107)',
+    artista: 'Harpa Cristã • Fé & Aliança',
+    videoId: 'S5q2y_mP25g',
+    categoria: 'Harpa Cristã',
+    versiculo: '2 Pedro 1:4',
+    integral: true,
+    origem: 'harpa',
+    secoes: [
+      {
+        rotulo: 'ESTROFE 1',
+        texto:
+          'Firme nas promessas do meu Salvador,\nCantarei louvores ao meu Criador;\nFico, pelos séculos do Seu amor,\nFirme nas promessas de Jesus!',
+      },
+      {
+        rotulo: 'REFRÃO',
+        texto:
+          'Firme, firme, firme nas promessas de Jesus, meu Mestre!\nFirme, firme, sim, firme nas promessas de Jesus!',
+      },
+      {
+        rotulo: 'ESTROFE 2',
+        texto:
+          'Firme nas promessas não irei falhar,\nVindo as tempestades a me consternar;\nPelo Verbo eterno eu hei de trabalhar,\nFirme nas promessas de Jesus!',
+      },
+      {
+        rotulo: 'ESTROFE 3',
+        texto:
+          'Firme nas promessas sempre vejo assim\nPurificação no sangue para mim;\nPlena liberdade gozarei, sem fim,\nFirme nas promessas de Jesus!',
+      },
+      {
+        rotulo: 'ESTROFE 4',
+        texto:
+          'Firme nas promessas do Senhor Jesus,\nEm amor ligado com a Sua cruz,\nCada dia mais alegre ando na luz,\nFirme nas promessas de Jesus!',
+      },
+    ],
+  },
+  {
+    id: 'h-581',
+    titulo: 'Castelo Forte (Harpa 581)',
+    artista: 'Harpa Cristã • Reforma & Confiança',
+    videoId: 'c3N56S4c2_0',
+    categoria: 'Harpa Cristã',
+    versiculo: 'Salmos 46:1',
+    integral: true,
+    origem: 'harpa',
+    secoes: [
+      {
+        rotulo: 'ESTROFE 1',
+        texto:
+          'Castelo forte é nosso Deus,\nEspada e bom escudo;\nCom Seu poder defende os Seus\nEm todo transe agudo.\nCom fúria pertinaz\nPersegue Satanás,\nCom ânimo cruel;\nAstuto e mui rebel,\nIgual não há na terra.',
+      },
+      {
+        rotulo: 'ESTROFE 2',
+        texto:
+          'A força do homem nada faz,\nSozinho está perdido;\nMas nosso Deus socorro traz\nEm Seu Filho escolhido.\nSabeis quem é Jesus?\nO que venceu na cruz,\nSenhor dos altos céus,\nE, sendo o próprio Deus,\nTriunfa na batalha!',
+      },
+      {
+        rotulo: 'ESTROFE 3',
+        texto:
+          'Se nos quisessem devorar\nDemônios não contados,\nNão nos podiam assustar,\nNem somos derrotados.\nO grande acusador\nDos servos do Senhor\nJá condenado está;\nVencido cairá\nPor uma só palavra!',
+      },
+      {
+        rotulo: 'ESTROFE 4',
+        texto:
+          'Sim, que a Palavra ficará,\nSabemos com certeza,\nE nada nos assustará\nCom Cristo por defesa.\nSe temos de perder\nOs filhos, bens, mulher,\nEmbora a vida vá,\nPor nós Jesus está,\nE dar-nos-á Seu Reino!',
+      },
+    ],
+  },
+  {
+    id: 'h-187',
+    titulo: 'Mais Perto Quero Estar (Harpa 187)',
+    artista: 'Harpa Cristã • Consagração',
+    videoId: 'eC6l5g43kU8',
+    categoria: 'Harpa Cristã',
+    versiculo: 'Tiago 4:8',
+    integral: true,
+    origem: 'harpa',
+    secoes: [
+      {
+        rotulo: 'ESTROFE 1',
+        texto:
+          'Mais perto quero estar, meu Deus, de Ti!\nInda que seja a dor que me una a Ti!\nSempre hei de suplicar:\nMais perto quero estar,\nMais perto quero estar, meu Deus, de Ti!',
+      },
+      {
+        rotulo: 'ESTROFE 2',
+        texto:
+          'Andando triste aqui, na solidão,\nPaz e descanso a mim Teus braços dão;\nNas trevas vou sonhar:\nMais perto quero estar,\nMais perto quero estar, meu Deus, de Ti!',
+      },
+      {
+        rotulo: 'ESTROFE 3',
+        texto:
+          'Minh’alma cantará a Ti, Senhor!\nE em Betel alçará padrão de amor.\nEu sempre hei de rogar:\nMais perto quero estar,\nMais perto quero estar, meu Deus, de Ti!',
+      },
+      {
+        rotulo: 'ESTROFE 4',
+        texto:
+          'E quando Cristo, enfim, me vier chamar,\nNos céus, com serafins, irei morar;\nEntão me alegrarei,\nPerto de Ti, meu Rei,\nPerto de Ti, meu Rei, meu Deus, meu Pai!',
+      },
+    ],
+  },
+
+  // ===================== REPERTÓRIO CONTEMPORÂNEO 2026 (IBPMCR) =====================
   {
     id: 'real-1',
     titulo: 'Tua Presença Vale Mais',
@@ -32,14 +370,10 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Cultos 2026',
     tocadaEm2026: 'Tocada 10x em 2026',
     versiculo: 'Salmos 84:10',
+    origem: 'previa',
     secoes: [
       {
-        rotulo: 'VERSO',
-        texto:
-          'Não há outro lugar onde eu queira estar\nSenão aos Teus pés, a Te adorar\nTudo o que eu tenho, tudo o que eu sou\nEntrego em Teu altar de todo coração',
-      },
-      {
-        rotulo: 'REFRÃO',
+        rotulo: 'TRECHO PRINCIPAL',
         texto:
           'Tua presença vale mais que a própria vida\nTua presença é o meu tesouro, meu refúgio\nNão há nada neste mundo que eu deseje mais\nDo que permanecer em Tua presença, Senhor',
       },
@@ -53,16 +387,12 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Cultos 2026',
     tocadaEm2026: 'Tocada 10x em 2026',
     versiculo: '1 Tessalonicenses 5:18',
+    origem: 'previa',
     secoes: [
       {
-        rotulo: 'VERSO',
+        rotulo: 'TRECHO PRINCIPAL',
         texto:
-          'Por tudo o que tens feito, por tudo o que vais fazer\nPor Tuas promessas e tudo o que és\nEu quero Te agradecer com todo o meu ser',
-      },
-      {
-        rotulo: 'REFRÃO',
-        texto:
-          'Te agradeço, meu Senhor\nTe agradeço, meu Senhor\nTe agradeço por me libertar e salvar\nPor ter morrido em meu lugar, Te agradeço!',
+          'Por tudo o que tens feito, por tudo o que vais fazer\nPor Tuas promessas e tudo o que és\nTe agradeço, meu Senhor!',
       },
     ],
   },
@@ -74,20 +404,12 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Cultos 2026',
     tocadaEm2026: 'Tocada 7x em 2026',
     versiculo: 'Apocalipse 22:20',
+    origem: 'previa',
     secoes: [
       {
-        rotulo: 'VERSO',
+        rotulo: 'TRECHO PRINCIPAL',
         texto:
-          'Tu és a minha luz, a minha salvação\nE a Ti me renderei\nSe ao teu lado estou, seguro em Tuas mãos\nEu nada temerei',
-      },
-      {
-        rotulo: 'REFRÃO',
-        texto:
-          'Oh, oh, oh, Tu és Santo, ó Senhor\nOh, oh, oh, Tu és digno de louvor\nSó em Ti confiarei, eu nada temerei\nEm frente eu irei, pois eu sei que vivo estás!',
-      },
-      {
-        rotulo: 'PONTE',
-        texto: 'Vem, Jesus! Vem, Jesus!\nMaranata! Ora vem, Senhor Jesus!',
+          'Tu és a minha luz, a minha salvação\nE a Ti me renderei...\nMaranata! Ora vem, Senhor Jesus!',
       },
     ],
   },
@@ -99,16 +421,12 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Cultos 2026',
     tocadaEm2026: 'Vídeo oficial @ibpmcr',
     versiculo: 'Eclesiastes 3:1',
+    origem: 'previa',
     secoes: [
       {
-        rotulo: 'VERSO',
+        rotulo: 'TRECHO PRINCIPAL',
         texto:
-          'Em cada estação da minha caminhada\nA Tua fidelidade nunca falha\nMesmo quando o inverno parece longo\nTua promessa faz nascer um novo tempo',
-      },
-      {
-        rotulo: 'REFRÃO',
-        texto:
-          'Eu confio no Senhor das estações\nO tempo de cantar chegou sobre a minha casa\nTua glória enche este lugar!',
+          'Em cada estação da minha caminhada\nA Tua fidelidade nunca falha\nEu confio no Senhor das estações!',
       },
     ],
   },
@@ -120,16 +438,12 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Adoração',
     tocadaEm2026: 'Tocada 6x em 2026',
     versiculo: 'Êxodo 3:3',
+    origem: 'previa',
     secoes: [
       {
-        rotulo: 'VERSO',
+        rotulo: 'TRECHO PRINCIPAL',
         texto:
-          'Eu poderia estar em qualquer outro lugar\nMas Tua glória me chamou, me conquistou\nComo a sarça que ardia e não se consumia\nTeu fogo acendeu o meu coração',
-      },
-      {
-        rotulo: 'REFRÃO',
-        texto:
-          'A Sua presença me atraiu\nA Sua presença me atraiu\nTiro as sandálias dos meus pés\nPois este lugar é santo, Senhor!',
+          'A Sua presença me atraiu\nTiro as sandálias dos meus pés\nPois este lugar é santo, Senhor!',
       },
     ],
   },
@@ -141,16 +455,12 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Adoração',
     tocadaEm2026: 'Tocada 4x em 2026',
     versiculo: '1 Coríntios 3:16',
+    origem: 'previa',
     secoes: [
       {
-        rotulo: 'VERSO',
+        rotulo: 'TRECHO PRINCIPAL',
         texto:
-          'Abre as portas do meu coração\nFaz da minha vida a Tua habitação\nLimpa o que precisa ser restaurado em mim\nPara que Tua presença reine aqui',
-      },
-      {
-        rotulo: 'REFRÃO',
-        texto:
-          'Pode morar aqui, o meu coração é o Teu altar\nPode morar aqui, Espírito Santo\nFica comigo, faz morada em mim!',
+          'Pode morar aqui, o meu coração é o Teu altar\nPode morar aqui, Espírito Santo!',
       },
     ],
   },
@@ -162,11 +472,12 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Adoração',
     tocadaEm2026: 'Domingos de 2026',
     versiculo: 'Salmos 63:1',
+    origem: 'previa',
     secoes: [
       {
-        rotulo: 'REFRÃO',
+        rotulo: 'TRECHO PRINCIPAL',
         texto:
-          'Os meus olhos estão em Ti\nNada mais me satisfaz\nEu só quero a Tua presença, Jesus\nÉ tudo o que a minha alma precisa!',
+          'Os meus olhos estão em Ti\nNada mais me satisfaz\nEu só quero a Tua presença, Jesus!',
       },
     ],
   },
@@ -178,16 +489,12 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Celebração',
     tocadaEm2026: 'Tocada 4x em 2026',
     versiculo: 'Números 23:19',
+    origem: 'previa',
     secoes: [
       {
-        rotulo: 'VERSO',
+        rotulo: 'TRECHO PRINCIPAL',
         texto:
-          'Sei que os Teus olhos sempre atentos permanecem em mim\nE os Teus ouvidos estão sensíveis para ouvir meu clamor\nPosso até chorar, mas a alegria vem de manhã',
-      },
-      {
-        rotulo: 'REFRÃO',
-        texto:
-          'És Deus de perto e não de longe\nNunca mudaste, Tu és fiel!\nDeus de aliança, Deus de promessas\nDeus que não é homem pra mentir!',
+          'És Deus de perto e não de longe\nNunca mudaste, Tu és fiel!\nDeus de aliança, Deus de promessas!',
       },
     ],
   },
@@ -199,14 +506,10 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Celebração',
     tocadaEm2026: 'Tocada 4x em 2026',
     versiculo: 'Êxodo 14:21',
+    origem: 'previa',
     secoes: [
       {
-        rotulo: 'VERSO',
-        texto:
-          'Quem é o homem que teve o poder de andar sobre o mar?\nQuem é Ele que pode fazer o mar se calar?\nNo momento em que a tempestade vier te afogar\nEle vem com toda autoridade e manda acalmar!',
-      },
-      {
-        rotulo: 'REFRÃO',
+        rotulo: 'TRECHO PRINCIPAL',
         texto:
           'Só Ele tem todo o poder na terra e no céu\nQuando Ele abre a porta, ninguém pode fechar\nCante o hino da vitória, porque Deus está aqui!',
       },
@@ -220,16 +523,12 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Adoração',
     tocadaEm2026: 'Tocada 4x em 2026',
     versiculo: 'Romanos 11:36',
+    origem: 'previa',
     secoes: [
       {
-        rotulo: 'ESCRITURA CANTADA',
+        rotulo: 'ESCRITURA CANTADA (ROMANOS 11:36)',
         texto:
-          'Alfa, Ômega, Princípio e Fim\nSim, Ele é! Sim, Ele é!\nLírio do Vale, Estrela da Manhã\nPara sempre cantarei o Seu louvor',
-      },
-      {
-        rotulo: 'REFRÃO',
-        texto:
-          'Porque dEle e por Ele, para Ele são todas as coisas\nA Ele a glória! A Ele a glória!\nA Ele a glória para sempre, amém!',
+          'Alfa, Ômega, Princípio e Fim\nPorque dEle e por Ele, para Ele são todas as coisas\nA Ele a glória para sempre, amém!',
       },
     ],
   },
@@ -241,16 +540,12 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Adoração',
     tocadaEm2026: 'Tocada 4x em 2026',
     versiculo: 'Apocalipse 5:13',
+    origem: 'previa',
     secoes: [
       {
-        rotulo: 'VERSO',
+        rotulo: 'TRECHO PRINCIPAL',
         texto:
-          'Ao que está assentado no trono e ao Cordeiro\nSeja o louvor, e a honra, e a glória, e o domínio\nPelos séculos dos séculos, amém!',
-      },
-      {
-        rotulo: 'REFRÃO',
-        texto:
-          'Poderoso Deus, Poderoso Deus\nMinha alma anseia por Ti\nComo a corça suspira pelas águas\nAssim minha alma anseia por Ti!',
+          'Ao que está assentado no trono e ao Cordeiro\nSeja o louvor, e a honra, e a glória, e o domínio\nPoderoso Deus, minha alma anseia por Ti!',
       },
     ],
   },
@@ -262,16 +557,12 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Cultos 2026',
     tocadaEm2026: 'Conferência da Família',
     versiculo: 'Josué 24:15',
+    origem: 'previa',
     secoes: [
       {
         rotulo: 'DECLARAÇÃO DA FAMÍLIA',
         texto:
-          'Bendita será a nossa casa\nBenditos serão nossos filhos\nE nós glorificaremos ao Senhor!',
-      },
-      {
-        rotulo: 'REFRÃO',
-        texto:
-          'Minha casa não será abalada\nEm Cristo está alicerçada\nEu e a minha casa serviremos ao Senhor!',
+          'Bendita será a nossa casa\nBenditos serão nossos filhos\nEu e a minha casa serviremos ao Senhor!',
       },
     ],
   },
@@ -283,14 +574,10 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Adoração',
     tocadaEm2026: 'Tocada 3x em 2026',
     versiculo: 'Isaías 43:19',
+    origem: 'previa',
     secoes: [
       {
-        rotulo: 'VERSO',
-        texto:
-          'Estás aqui, movendo entre nós\nTe adorarei, Te adorarei\nEstás aqui, mudando destinos\nTe adorarei, Te adorarei',
-      },
-      {
-        rotulo: 'REFRÃO',
+        rotulo: 'TRECHO PRINCIPAL',
         texto:
           'Deus de milagres, Deus de promessas\nCaminho no deserto, luz na escuridão\nMeu Deus, esse é quem Tu és!',
       },
@@ -304,11 +591,12 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Celebração',
     tocadaEm2026: 'Tocada 3x em 2026',
     versiculo: 'Joel 2:25',
+    origem: 'previa',
     secoes: [
       {
-        rotulo: 'REFRÃO',
+        rotulo: 'TRECHO PRINCIPAL',
         texto:
-          'Restitui! Eu quero de volta o que é meu\nSara-me e põe Teu azeite em minha dor\nRestitui e leva-me às águas tranquilas\nLava-me e refrigera a minha alma, Senhor!',
+          'Restitui! Eu quero de volta o que é meu\nSara-me e põe Teu azeite em minha dor!',
       },
     ],
   },
@@ -320,11 +608,12 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Adoração',
     tocadaEm2026: 'Tocada 3x em 2026',
     versiculo: 'Salmos 91:4',
+    origem: 'previa',
     secoes: [
       {
-        rotulo: 'REFRÃO',
+        rotulo: 'TRECHO PRINCIPAL',
         texto:
-          'Seguro estou nos braços dAquele que nunca me deixou\nSeu amor perfeito sempre esteve repousado em mim\nE se eu passar pelo vale, acharei conforto em Teu amor\nPois eu sei que és aquele que me guarda!',
+          'Seguro estou nos braços dAquele que nunca me deixou\nSeu amor perfeito sempre esteve repousado em mim!',
       },
     ],
   },
@@ -336,16 +625,12 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Adoração',
     tocadaEm2026: 'Cultos de 2026',
     versiculo: 'Salmos 23:6',
+    origem: 'previa',
     secoes: [
       {
-        rotulo: 'VERSO',
+        rotulo: 'TRECHO PRINCIPAL',
         texto:
-          'Te amo, Deus, Tua graça nunca falha\nTodos os dias eu estou em Tuas mãos\nDesde quando me levanto até eu me deitar\nEu cantarei da bondade de Deus',
-      },
-      {
-        rotulo: 'REFRÃO',
-        texto:
-          'Tua bondade me seguirá, me seguirá, Senhor\nEu me rendo a Ti, Te dou o meu ser, tudo o que sou\nTua bondade me seguirá, me seguirá, Senhor!',
+          'Tua bondade me seguirá, me seguirá, Senhor\nEu cantarei da bondade de Deus!',
       },
     ],
   },
@@ -357,109 +642,18 @@ const REPERTORIO_IBPMCR: LouvorItem[] = [
     categoria: 'Adoração',
     tocadaEm2026: 'Cultos de 2026',
     versiculo: 'Apocalipse 4:8',
+    origem: 'previa',
     secoes: [
       {
-        rotulo: 'VERSO',
+        rotulo: 'TRECHO PRINCIPAL',
         texto:
-          'As gerações se rendem pra cantar a Ti\nO Cordeiro que venceu, assentado está\nTodos os que partiram e os que ainda virão\nCantarão em uma só voz ao Rei dos reis',
-      },
-      {
-        rotulo: 'REFRÃO',
-        texto:
-          'Teu nome é o mais alto, Teu nome é o maior\nTeu nome é sobre todos\nOs anjos clamam Santo, toda criação diz Santo\nExaltado és, Santo pra sempre!',
-      },
-    ],
-  },
-  {
-    id: 'h1',
-    titulo: 'Alvo Mais Que a Neve (Harpa 39)',
-    artista: 'Harpa Cristã • Santa Ceia IBPMCR',
-    videoId: '3wVaDeVWI5k',
-    categoria: 'Harpa Cristã',
-    tocadaEm2026: 'Santa Ceia 2026',
-    secoes: [
-      {
-        rotulo: 'ESTROFE 1',
-        texto:
-          'Bendito seja o Cordeiro\nQue na cruz por nós padeceu\nBendito seja o Seu sangue\nQue por nós ali Ele verteu',
-      },
-      {
-        rotulo: 'REFRÃO',
-        texto:
-          'Alvo mais que a neve\nAlvo mais que a neve\nSim, nesse sangue lavado\nMais alvo que a neve serei!',
-      },
-      {
-        rotulo: 'ESTROFE 2',
-        texto:
-          'Quão espinhosa a coroa\nQue Jesus por nós suportou\nOh, quão profundas as chagas\nQue nos provam quanto Ele amou!',
-      },
-    ],
-  },
-  {
-    id: 'h2',
-    titulo: 'Porque Ele Vive (Harpa 545)',
-    artista: 'Harpa Cristã • Clássico',
-    videoId: 'tVx6KHWz0HU',
-    categoria: 'Harpa Cristã',
-    secoes: [
-      {
-        rotulo: 'ESTROFE 1',
-        texto:
-          'Deus enviou Seu Filho amado\nPara morrer no meu lugar\nNa cruz pagou por meus pecados\nMas o sepulcro vazio está, porque Ele vive!',
-      },
-      {
-        rotulo: 'REFRÃO',
-        texto:
-          'Porque Ele vive, posso crer no amanhã\nPorque Ele vive, temor não há\nMas eu bem sei, eu sei, que a minha vida\nEstá nas mãos de meu Jesus, que vivo está!',
-      },
-      {
-        rotulo: 'ESTROFE 2',
-        texto:
-          'E quando enfim chegar a hora\nEm que a morte enfrentarei\nSem medo, então, terei vitória\nVerei na glória o meu Jesus, que vivo está!',
-      },
-    ],
-  },
-  {
-    id: 'h3',
-    titulo: 'Grandioso És Tu (Harpa 526)',
-    artista: 'Harpa Cristã • Adoração',
-    videoId: 'q_krGry3yFE',
-    categoria: 'Harpa Cristã',
-    secoes: [
-      {
-        rotulo: 'ESTROFE 1',
-        texto:
-          'Senhor meu Deus, quando eu maravilhado\nFico a pensar nas obras de Tuas mãos\nNo céu azul de estrelas pontilhado\nO Teu poder mostrando a criação',
-      },
-      {
-        rotulo: 'REFRÃO',
-        texto:
-          'Então minha alma canta a Ti, Senhor\nGrandioso és Tu! Grandioso és Tu!\nEntão minha alma canta a Ti, Senhor\nGrandioso és Tu! Grandioso és Tu!',
-      },
-    ],
-  },
-  {
-    id: 'h4',
-    titulo: 'Rude Cruz (Harpa 291)',
-    artista: 'Harpa Cristã • Santa Ceia',
-    videoId: '71mhH3O3RJQ',
-    categoria: 'Harpa Cristã',
-    secoes: [
-      {
-        rotulo: 'ESTROFE 1',
-        texto:
-          'Rude cruz se erigiu, dela o dia fugiu\nComo emblema de vergonha e dor\nMas contemplo esta cruz porque nela Jesus\nDeu a vida por mim, pecador',
-      },
-      {
-        rotulo: 'REFRÃO',
-        texto:
-          'Sim, eu amo a mensagem da cruz\nTé morrer eu a vou proclamar\nLevarei eu também minha cruz\nTé por uma coroa trocar!',
+          'Os anjos clamam Santo, toda criação diz Santo\nExaltado és, Santo pra sempre!',
       },
     ],
   },
 ];
 
-const CATEGORIAS: LouvorCat[] = ['Todos', 'Cultos 2026', 'Adoração', 'Celebração', 'Harpa Cristã'];
+const CATEGORIAS: LouvorCat[] = ['Todos', 'Harpa Cristã', 'Cultos 2026', 'Adoração', 'Celebração'];
 
 export default function LouvorScreen() {
   const [viewTab, setViewTab] = useState<LouvorViewTab>('letra');
@@ -467,13 +661,58 @@ export default function LouvorScreen() {
   const [cat, setCat] = useState<LouvorCat>('Todos');
   const [catModalOpen, setCatModalOpen] = useState(false);
 
-  const [ativoId, setAtivoId] = useState(REPERTORIO_IBPMCR[0].id);
+  const [repertorio, setRepertorio] = useState<LouvorItem[]>(REPERTORIO_BASE);
+  const [ativoId, setAtivoId] = useState(REPERTORIO_BASE[0].id);
   const [fontSize, setFontSize] = useState(17);
   const [modoTelao, setModoTelao] = useState(false);
+  const [readerOpen, setReaderOpen] = useState(false);
+
+  // Sincroniza letras completas cadastradas pelo Ministério de Louvor no /admin (Supabase)
+  const carregarLouvoresSupabase = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from('louvores')
+        .select('*')
+        .eq('ativo', true)
+        .order('ordem', { ascending: true })
+        .order('criado_em', { ascending: false });
+
+      if (error || !data || data.length === 0) return;
+
+      const daIgreja: LouvorItem[] = data.map((row: any) => ({
+        id: `db-${row.id}`,
+        titulo: row.titulo,
+        artista: row.artista || 'Ministério de Louvor IBPMCR',
+        videoId: row.video_id || '',
+        categoria: (['Harpa Cristã', 'Cultos 2026', 'Adoração', 'Celebração'].includes(row.categoria)
+          ? row.categoria
+          : 'Cultos 2026') as Exclude<LouvorCat, 'Todos'>,
+        tocadaEm2026: row.tocada_em || 'Repertório Oficial IBPMCR',
+        versiculo: row.versiculo || undefined,
+        integral: true,
+        origem: 'igreja',
+        secoes: parseLetraCompleta(row.letra_completa || ''),
+      }));
+
+      // Se a equipe cadastrou a letra completa de um louvor que estava só em prévia, substitui pelo completo!
+      const titulosDb = new Set(daIgreja.map((x) => x.titulo.trim().toLowerCase()));
+      const merged = [
+        ...daIgreja,
+        ...REPERTORIO_BASE.filter((b) => !titulosDb.has(b.titulo.trim().toLowerCase())),
+      ];
+      setRepertorio(merged);
+    } catch {
+      // Mantém acervo local da Harpa integral + repertório 2026
+    }
+  }, []);
+
+  useEffect(() => {
+    carregarLouvoresSupabase();
+  }, [carregarLouvoresSupabase]);
 
   const filtrados = useMemo(() => {
     const q = busca.trim().toLowerCase();
-    return REPERTORIO_IBPMCR.filter((l) => {
+    return repertorio.filter((l) => {
       const okCat = cat === 'Todos' || l.categoria === cat || (cat === 'Cultos 2026' && !!l.tocadaEm2026);
       if (!okCat) return false;
       if (!q) return true;
@@ -483,31 +722,35 @@ export default function LouvorScreen() {
         l.secoes.some((s) => s.texto.toLowerCase().includes(q))
       );
     });
-  }, [busca, cat]);
+  }, [repertorio, busca, cat]);
 
   const ativoIndex = Math.max(
     0,
-    REPERTORIO_IBPMCR.findIndex((l) => l.id === ativoId)
+    repertorio.findIndex((l) => l.id === ativoId)
   );
-  const ativo = REPERTORIO_IBPMCR[ativoIndex] || REPERTORIO_IBPMCR[0];
+  const ativo = repertorio[ativoIndex] || repertorio[0];
 
   function irAnterior() {
-    const prev = (ativoIndex - 1 + REPERTORIO_IBPMCR.length) % REPERTORIO_IBPMCR.length;
-    setAtivoId(REPERTORIO_IBPMCR[prev].id);
+    const prev = (ativoIndex - 1 + repertorio.length) % repertorio.length;
+    setAtivoId(repertorio[prev].id);
   }
 
   function irProximo() {
-    const next = (ativoIndex + 1) % REPERTORIO_IBPMCR.length;
-    setAtivoId(REPERTORIO_IBPMCR[next].id);
+    const next = (ativoIndex + 1) % repertorio.length;
+    setAtivoId(repertorio[next].id);
   }
+
+  const letrasSearchUrl = `https://www.letras.mus.br/?q=${encodeURIComponent(
+    `${ativo.titulo} ${ativo.artista.split('•')[0].trim()}`
+  )}`;
 
   return (
     <View style={styles.root}>
-      {/* UNDERLINE TABS LIMPAS COLADAS NO TOPO (ZERO BOTÕES SOLTOS!) */}
+      {/* PADRÃO ÚNICO OPÇÃO A: UNDERLINE TABS COLADA NO TOPO */}
       <UnderlineTabs<LouvorViewTab>
         items={[
           { key: 'letra', label: 'Letra & Player', icon: 'musical-notes-outline' },
-          { key: 'repertorio', label: `Repertório 2026 (${REPERTORIO_IBPMCR.length})`, icon: 'clipboard-outline' },
+          { key: 'repertorio', label: `Repertório (${repertorio.length})`, icon: 'clipboard-outline' },
         ]}
         activeKey={viewTab}
         onChange={setViewTab}
@@ -516,20 +759,34 @@ export default function LouvorScreen() {
       <ScreenContainer>
         {viewTab === 'letra' ? (
           <>
-            {/* PLAYER YOUTUBE EMBUTIDO 100% DENTRO DO APP (ZERO SAÍDA EXTERNA!) */}
-            <View style={styles.playerShell}>
-              <YouTubeEmbedPlayer videoId={ativo.videoId} title={ativo.titulo} />
-            </View>
+            {/* PLAYER YOUTUBE EMBUTIDO 100% DENTRO DO APP */}
+            {ativo.videoId ? (
+              <View style={styles.playerShell}>
+                <YouTubeEmbedPlayer videoId={ativo.videoId} title={ativo.titulo} />
+              </View>
+            ) : null}
 
-            {/* CARTÃO DE LETRA PURA (SEM CIFRAS!) COM A-/A+ E MODO TELÃO */}
+            {/* CARTÃO DE LETRA PURA (SEM CIFRAS) COM A-/A+ E MODO TELÃO */}
             <Card style={[styles.lyricsCard, modoTelao && styles.lyricsCardDark]}>
               <View style={styles.metaRow}>
+                {ativo.integral ? (
+                  <Badge
+                    label={`Letra Integral • ${ativo.secoes.length} partes`}
+                    tone="green"
+                  />
+                ) : (
+                  <Badge label="Prévia • Direitos Autorais" tone="gold" />
+                )}
                 {ativo.tocadaEm2026 ? <Badge label={ativo.tocadaEm2026} tone="gold" /> : null}
                 {ativo.versiculo ? <Badge label={ativo.versiculo} tone="blue" /> : null}
               </View>
 
-              <Text style={[styles.songTitle, modoTelao && { color: '#FFFDF8' }]}>{ativo.titulo}</Text>
-              <Text style={[styles.songArtist, modoTelao && { color: '#C9C0B5' }]}>{ativo.artista}</Text>
+              <Text style={[styles.songTitle, modoTelao && { color: '#FFFDF8' }]}>
+                {ativo.titulo}
+              </Text>
+              <Text style={[styles.songArtist, modoTelao && { color: '#C9C0B5' }]}>
+                {ativo.artista}
+              </Text>
 
               {/* CONTROLES DE LEITURA */}
               <View style={styles.controlsBar}>
@@ -537,12 +794,14 @@ export default function LouvorScreen() {
                   <TouchableOpacity
                     onPress={() => setFontSize((s) => Math.max(14, s - 2))}
                     style={[styles.fontBtn, modoTelao && styles.fontBtnDark]}
+                    accessibilityLabel="Diminuir tamanho da letra"
                   >
                     <Text style={[styles.fontBtnText, modoTelao && { color: '#FFF' }]}>A-</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => setFontSize((s) => Math.min(26, s + 2))}
                     style={[styles.fontBtn, modoTelao && styles.fontBtnDark]}
+                    accessibilityLabel="Aumentar tamanho da letra"
                   >
                     <Text style={[styles.fontBtnText, modoTelao && { color: '#FFF' }]}>A+</Text>
                   </TouchableOpacity>
@@ -579,6 +838,21 @@ export default function LouvorScreen() {
                 ))}
               </View>
 
+              {/* LEITOR COMPLETO IN-APP (SEM SAIR DO APLICATIVO!) PARA MÚSICAS COM COPYRIGHT */}
+              {!ativo.integral ? (
+                <View style={[styles.copyrightBox, modoTelao && styles.copyrightBoxDark]}>
+                  <Text style={[styles.copyrightText, modoTelao && { color: '#D7D0C7' }]}>
+                    Por respeito aos direitos autorais nas lojas de apps, exibimos o trecho principal aqui. Você pode abrir a letra oficial dentro do próprio app ou a equipe de Louvor pode cadastrar a letra completa no Painel Pastoral (/admin).
+                  </Text>
+                  <Button
+                    label="Ler Letra Completa (Dentro do App)"
+                    icon="book-outline"
+                    variant="primary"
+                    onPress={() => setReaderOpen(true)}
+                  />
+                </View>
+              ) : null}
+
               <View style={styles.navRow}>
                 <Button label="← Anterior" variant="outline" onPress={irAnterior} style={{ flex: 1 }} />
                 <Button label="Próximo →" variant="navy" onPress={irProximo} style={{ flex: 1 }} />
@@ -587,13 +861,13 @@ export default function LouvorScreen() {
           </>
         ) : (
           <>
-            {/* BUSCA + DROPDOWN COMPACTO DE CATEGORIA (SEM FILEIRA DE BOTÕES SOLTOS!) */}
+            {/* BUSCA + DROPDOWN COMPACTO DE CATEGORIA */}
             <View style={styles.searchWrap}>
               <AppIcon name="search" size={17} color={colors.textMuted} />
               <TextInput
                 value={busca}
                 onChangeText={setBusca}
-                placeholder="Buscar louvor, cantor ou trecho..."
+                placeholder="Buscar hino, louvor, cantor ou trecho..."
                 placeholderTextColor={colors.textMuted}
                 style={styles.searchInput}
               />
@@ -632,7 +906,8 @@ export default function LouvorScreen() {
                         {l.titulo}
                       </Text>
                       <Text style={styles.songRowSub} numberOfLines={1}>
-                        {l.artista} {l.tocadaEm2026 ? `• ${l.tocadaEm2026}` : ''}
+                        {l.integral ? 'Integral • ' : ''}
+                        {l.artista}
                       </Text>
                     </View>
                     <AppIcon name="arrow-forward" size={15} color={colors.textMuted} />
@@ -643,6 +918,30 @@ export default function LouvorScreen() {
           </>
         )}
       </ScreenContainer>
+
+      {/* MODAL LEITOR DE LETRA COMPLETA DENTRO DO APP (ZERO SAÍDA EXTERNA!) */}
+      <AppModal
+        visible={readerOpen}
+        title={`Letra Oficial — ${ativo.titulo}`}
+        onClose={() => setReaderOpen(false)}
+      >
+        <View style={styles.inAppReaderWrap}>
+          {Platform.OS === 'web' ? (
+            React.createElement('iframe', {
+              src: letrasSearchUrl,
+              style: { width: '100%', height: '100%', border: 'none', borderRadius: 12 },
+              title: ativo.titulo,
+            })
+          ) : (
+            <WebView
+              source={{ uri: letrasSearchUrl }}
+              style={{ flex: 1 }}
+              startInLoadingState
+              javaScriptEnabled
+            />
+          )}
+        </View>
+      </AppModal>
 
       <AppModal
         visible={catModalOpen}
@@ -698,26 +997,29 @@ const styles = StyleSheet.create({
   },
   fontControls: { flexDirection: 'row', gap: 6 },
   fontBtn: {
+    minWidth: 42,
+    minHeight: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 7,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
     borderColor: colors.borderStrong,
   },
   fontBtnDark: { backgroundColor: '#2A2521', borderColor: '#3E3731' },
-  fontBtnText: { fontSize: 12.5, fontWeight: '800', color: colors.textPrimary },
+  fontBtnText: { fontSize: 13, fontWeight: '800', color: colors.textPrimary },
   telaoBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    minHeight: 38,
+    paddingHorizontal: 13,
     borderRadius: radius.md,
     backgroundColor: colors.navyDark,
   },
   telaoBtnActive: { backgroundColor: colors.flameGold },
-  telaoBtnText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
+  telaoBtnText: { fontSize: 12.5, fontWeight: '700', color: '#FFFFFF' },
   sectionsWrap: { gap: spacing.lg, paddingVertical: spacing.sm },
   sectionItem: { gap: 4 },
   sectionLabel: {
@@ -727,6 +1029,31 @@ const styles = StyleSheet.create({
     color: colors.flameText,
   },
   stanza: { color: colors.textPrimary, fontWeight: '500' },
+  copyrightBox: {
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  copyrightBoxDark: {
+    backgroundColor: '#241F1C',
+    borderColor: '#3E3731',
+  },
+  copyrightText: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.textSecondary,
+  },
+  inAppReaderWrap: {
+    height: 460,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   navRow: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -774,8 +1101,8 @@ const styles = StyleSheet.create({
   rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
   songRowActive: { backgroundColor: colors.heartRedSoft },
   playMini: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     borderRadius: radius.full,
     backgroundColor: colors.heartRedSoft,
     alignItems: 'center',

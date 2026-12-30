@@ -14,6 +14,7 @@ function SafeBackButton({ color }: { color?: string }) {
         else router.replace('/inicio');
       }}
       style={styles.backBtn}
+      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       accessibilityRole="button"
       accessibilityLabel="Voltar"
     >
@@ -41,7 +42,7 @@ export default function RootLayout() {
           <Stack.Screen name="sou-novo" options={{ title: 'Sou Novo na IBPMCR' }} />
           <Stack.Screen name="login" options={{ title: 'Entrar / Área do Membro' }} />
           <Stack.Screen name="admin" options={{ title: 'Painel Pastoral & Liderança' }} />
-          <Stack.Screen name="cultos" options={{ title: 'IBPMCR Play • Cultos' }} />
+          <Stack.Screen name="cultos" options={{ title: 'Cultos • @ibpmcr' }} />
           <Stack.Screen name="biblia" options={{ title: 'Bíblia Sagrada' }} />
           <Stack.Screen name="cantina" options={{ title: 'Cantina de Hoje' }} />
           <Stack.Screen name="loja" options={{ title: 'Lojinha, EBD & Bazar' }} />
