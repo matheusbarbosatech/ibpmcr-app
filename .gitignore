@@ -2,3 +2,5 @@ node_modules/
 .expo/
 dist/
 .env
+*firebase-adminsdk*.json
+service-account*.json
