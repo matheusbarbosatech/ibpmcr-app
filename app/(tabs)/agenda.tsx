@@ -3,6 +3,8 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-nativ
 import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { FACE_A_FACE_EVENT } from '../../lib/churchConfig';
+import { Campanha8DiasCard } from '../../components/Campanha8DiasCard';
+import { getEstadoCampanha8Dias } from '../../lib/campanhaAtual';
 import {
   AppIcon,
   ScreenContainer,
@@ -47,7 +49,13 @@ export default function AgendaScreen() {
       .order('criado_em', { ascending: true });
 
     if (err) setError(err.message);
-    else setEventos(data || []);
+    else {
+      const campVisivel = getEstadoCampanha8Dias().visivel;
+      const lista = (data || []).filter((ev: Evento) =>
+        campVisivel ? true : !/8 dias de novos come/i.test(`${ev.titulo} ${ev.descricao || ''}`)
+      );
+      setEventos(lista);
+    }
     setLoading(false);
   }, []);
 
@@ -89,6 +97,9 @@ export default function AgendaScreen() {
           Confirme sua presença nos cultos especiais, batismos e conferências da IBPM Carvalho Ramos.
         </Text>
       </View>
+
+      {/* CAMPANHA PROGRAMADA: 8 DIAS DE NOVOS COMEÇOS (AUTO-ENCERRA EM 10/01 23H59) */}
+      <Campanha8DiasCard />
 
       {/* EVENTO ESPECIAL: FACE A FACE */}
       <TouchableOpacity

@@ -16,6 +16,8 @@ import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { CHURCH_INFO, FACE_A_FACE_EVENT, buildWhatsAppUrl } from '../../lib/churchConfig';
 import { OnboardingModal } from '../../components/OnboardingModal';
+import { Campanha8DiasCard } from '../../components/Campanha8DiasCard';
+import { getEstadoCampanha8Dias } from '../../lib/campanhaAtual';
 import {
   AppIcon,
   AppIconName,
@@ -290,14 +292,26 @@ export default function InicioScreen() {
     Linking.openURL(`https://wa.me/?text=${encodeURIComponent(msg)}`);
   }
 
-  const avisosParaMostrar = feedFilter === 'destaques' ? avisos.slice(0, 3) : avisos;
+  const campanhaAtiva = useMemo(() => getEstadoCampanha8Dias().visivel, []);
+  const avisosFiltrados = useMemo(
+    () =>
+      avisos.filter((av) => {
+        if (!campanhaAtiva && /8 dias de novos come/i.test(`${av.titulo} ${av.descricao}`)) {
+          return false;
+        }
+        return true;
+      }),
+    [avisos, campanhaAtiva]
+  );
+  const avisosParaMostrar = feedFilter === 'destaques' ? avisosFiltrados.slice(0, 3) : avisosFiltrados;
 
   return (
     <ScreenContainer>
       <OnboardingModal />
 
       {/* ALERTA URGENTE OPCIONAL (só aparece se publicado no /admin) */}
-      {cfg?.alerta_urgente ? (
+      {cfg?.alerta_urgente &&
+      (campanhaAtiva || !/8 dias de novos come/i.test(cfg.alerta_urgente)) ? (
         <View style={styles.alertBanner}>
           <AppIcon name="megaphone-outline" size={18} color={colors.textInverse} />
           <Text style={styles.alertText}>{cfg.alerta_urgente}</Text>
@@ -378,6 +392,9 @@ export default function InicioScreen() {
           })}
         </View>
       </View>
+
+      {/* CAMPANHA PROGRAMADA (03 A 10/01/2027 — ENCERRA AUTOMATICAMENTE DIA 10 ÀS 23H59) */}
+      <Campanha8DiasCard />
 
       {/* =====================================================================
           BLOCO 2 — FAIXA HORIZONTAL ÚNICA DE ATALHOS (SEM DUPLICAÇÃO!)
