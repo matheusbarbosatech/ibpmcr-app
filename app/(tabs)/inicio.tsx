@@ -17,7 +17,7 @@ import { supabase } from '../../lib/supabase';
 import { CHURCH_INFO, FACE_A_FACE_EVENT, buildWhatsAppUrl } from '../../lib/churchConfig';
 import { OnboardingModal } from '../../components/OnboardingModal';
 import { Campanha8DiasCard } from '../../components/Campanha8DiasCard';
-import { getEstadoCampanha8Dias } from '../../lib/campanhaAtual';
+import { TEMA_ANUAL_2027, getEstadoCampanha8Dias } from '../../lib/campanhaAtual';
 import {
   AppIcon,
   AppIconName,
@@ -292,6 +292,16 @@ export default function InicioScreen() {
     Linking.openURL(`https://wa.me/?text=${encodeURIComponent(msg)}`);
   }
 
+  function compartilharLema2027() {
+    const msg =
+      `🔥 *${TEMA_ANUAL_2027.titulo} — IBPM Carvalho Ramos*\n\n` +
+      `${TEMA_ANUAL_2027.versiculo}\n— *${TEMA_ANUAL_2027.referencia}*\n\n` +
+      `${TEMA_ANUAL_2027.paragrafo1}\n\n` +
+      `${TEMA_ANUAL_2027.paragrafo2}\n\n` +
+      `https://ibpm-carvalho-ramos.vercel.app`;
+    Linking.openURL(`https://wa.me/?text=${encodeURIComponent(msg)}`);
+  }
+
   const campanhaAtiva = useMemo(() => getEstadoCampanha8Dias().visivel, []);
   const avisosFiltrados = useMemo(
     () =>
@@ -442,28 +452,55 @@ export default function InicioScreen() {
           BLOCO 4 — FEED LIMPO & RESPIRÁVEL CONFORME O FILTRO
          ===================================================================== */}
       {feedFilter === 'destaques' || feedFilter === 'devocional' ? (
-        <Card style={styles.verseCard}>
-          <View style={styles.rowBetween}>
-            <Badge label="Palavra do Dia" tone="gold" />
-            <TouchableOpacity onPress={compartilharVersiculo} style={styles.shareLink}>
-              <AppIcon name="share-social-outline" size={15} color={colors.navy} />
-              <Text style={styles.shareLinkText}>Compartilhar</Text>
-            </TouchableOpacity>
+        <View style={{ gap: spacing.md }}>
+          <View style={styles.lemaCard}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.lemaKicker}>{TEMA_ANUAL_2027.kicker}</Text>
+              <TouchableOpacity
+                onPress={compartilharLema2027}
+                style={styles.shareLink}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <AppIcon name="share-social-outline" size={14} color="#F3D299" />
+                <Text style={styles.lemaShareText}>Enviar</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.lemaTitle}>{TEMA_ANUAL_2027.titulo}</Text>
+            <Text style={styles.lemaQuote}>
+              {TEMA_ANUAL_2027.versiculo}{' '}
+              <Text style={styles.lemaRef}>— {TEMA_ANUAL_2027.referencia}</Text>
+            </Text>
+            {!campanhaAtiva || feedFilter === 'devocional' ? (
+              <View style={{ gap: 8, marginTop: 4 }}>
+                <Text style={styles.lemaBody}>{TEMA_ANUAL_2027.paragrafo1}</Text>
+                <Text style={styles.lemaBodyStrong}>{TEMA_ANUAL_2027.paragrafo2}</Text>
+              </View>
+            ) : null}
           </View>
-          <Text style={styles.verseQuote}>{versiculoTexto}</Text>
-          <Text style={styles.verseRef}>— {versiculoRef}</Text>
-          {feedFilter === 'devocional' && cfg?.devocional_reflexao ? (
-            <Text style={styles.avisoDesc}>{cfg.devocional_reflexao}</Text>
-          ) : null}
-          <TouchableOpacity
-            onPress={() => router.push('/devocional')}
-            style={styles.inlineLinkRow}
-            accessibilityRole="button"
-          >
-            <Text style={styles.inlineLinkText}>Ler devocional de 3 min &amp; Trilha 7 Dias</Text>
-            <AppIcon name="arrow-forward" size={14} color={colors.heartRed} />
-          </TouchableOpacity>
-        </Card>
+
+          <Card style={styles.verseCard}>
+            <View style={styles.rowBetween}>
+              <Badge label="Palavra do Dia" tone="gold" />
+              <TouchableOpacity onPress={compartilharVersiculo} style={styles.shareLink}>
+                <AppIcon name="share-social-outline" size={15} color={colors.navy} />
+                <Text style={styles.shareLinkText}>Compartilhar</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.verseQuote}>{versiculoTexto}</Text>
+            <Text style={styles.verseRef}>— {versiculoRef}</Text>
+            {feedFilter === 'devocional' && cfg?.devocional_reflexao ? (
+              <Text style={styles.avisoDesc}>{cfg.devocional_reflexao}</Text>
+            ) : null}
+            <TouchableOpacity
+              onPress={() => router.push('/devocional')}
+              style={styles.inlineLinkRow}
+              accessibilityRole="button"
+            >
+              <Text style={styles.inlineLinkText}>Ler devocional de 3 min &amp; Trilha 7 Dias</Text>
+              <AppIcon name="arrow-forward" size={14} color={colors.heartRed} />
+            </TouchableOpacity>
+          </Card>
+        </View>
       ) : null}
 
       {feedFilter === 'destaques' || feedFilter === 'avisos' ? (
@@ -789,6 +826,57 @@ const styles = StyleSheet.create({
   },
 
   // BLOCO 4 — Feed limpo
+  lemaCard: {
+    backgroundColor: '#171311',
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(231, 184, 106, 0.35)',
+    padding: spacing.md,
+    gap: 6,
+  },
+  lemaKicker: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+    color: '#E7B86A',
+    textTransform: 'uppercase',
+  },
+  lemaShareText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#F3D299',
+  },
+  lemaTitle: {
+    fontFamily: fonts.serif,
+    fontSize: 20,
+    lineHeight: 25,
+    fontWeight: '700',
+    color: '#FAF8F5',
+  },
+  lemaQuote: {
+    fontFamily: fonts.serif,
+    fontSize: 15,
+    lineHeight: 21,
+    fontStyle: 'italic',
+    color: '#F7DFAD',
+  },
+  lemaRef: {
+    fontStyle: 'normal',
+    fontSize: 12,
+    fontWeight: '700',
+    color: 'rgba(250, 248, 245, 0.72)',
+  },
+  lemaBody: {
+    fontSize: 13,
+    lineHeight: 19.5,
+    color: 'rgba(250, 248, 245, 0.84)',
+  },
+  lemaBodyStrong: {
+    fontSize: 13,
+    lineHeight: 19.5,
+    fontWeight: '600',
+    color: '#FAF8F5',
+  },
   verseCard: {
     backgroundColor: colors.flameSoft,
     borderColor: colors.flameGold,

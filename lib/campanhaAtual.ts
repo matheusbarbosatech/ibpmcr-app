@@ -3,11 +3,24 @@
 // mostrando o dia atual (1 a 8) e o horário exato do dia, e se encerra automaticamente
 // após 10/01/2027 às 23:59:59 (Horário de Brasília -03:00).
 
+// Palavra & Lema Anual de 2027 — centralizado para atualização em 1 lugar
+export const TEMA_ANUAL_2027 = {
+  kicker: 'PALAVRA & LEMA DE 2027',
+  titulo: '2027 • Novos Começos — O Ano do Algo Novo',
+  versiculo:
+    '“Eis que faço uma coisa nova, que está saindo à luz; porventura, não a percebeis?”',
+  referencia: 'Isaías 43:19',
+  paragrafo1:
+    'Todo novo começo é uma oportunidade de experimentar aquilo que Deus ainda pode fazer em nossa vida. O passado não pode determinar o nosso futuro, as derrotas não podem roubar a nossa esperança e as dificuldades não podem impedir o cumprimento dos propósitos de Deus.',
+  paragrafo2:
+    'Estamos iniciando um novo ano, e não sabemos tudo o que encontraremos pelo caminho, mas sabemos quem estará conosco durante toda a caminhada: JESUS!',
+} as const;
+
 export const CAMPANHA_8_DIAS = {
   id: 'campanha-8-dias-novos-comecos-2027',
-  titulo: '8 Dias de Novos Começos',
+  titulo: '2027: 8 Dias de Novos Começos',
   subtitulo:
-    '8 dias seguidos de clamor, jejum e ministrações consagrando 2027 ao Senhor — com Pr. Marcos Portelo, Jean Caleu e convidados. Encerramento com Santa Ceia no dia 10!',
+    'De 03 a 10 de janeiro: 8 cultos seguidos de clamor, jejum e ministrações com Pr. Marcos Portelo, Jean Caleu e convidados — encerramento com Santa Ceia no dia 10.',
   periodoTexto: '03 a 10 de Janeiro de 2027',
   showFromIso: '2027-01-01T00:00:00-03:00',
   startIso: '2027-01-03T00:00:00-03:00',
@@ -33,14 +46,15 @@ export const CAMPANHA_8_DIAS = {
     },
   ],
   whatsappConvite:
-    '🔥 *8 Dias de Novos Começos — IBPM Carvalho Ramos*\n\n' +
+    '🔥 *2027 NOVOS COMEÇOS — 8 Dias de Clamor (IBPM Carvalho Ramos)*\n\n' +
+    '_"Eis que faço uma coisa nova, que está saindo à luz; porventura, não a percebeis?"_ — *Isaías 43:19*\n\n' +
     'De *03 a 10 de janeiro de 2027*: 8 dias seguidos de clamor, jejum e ministrações!\n\n' +
     '⏰ *Horários:*\n' +
     '• Domingos (03/01 e 10/01): *18h* (dia 10: Encerramento com Santa Ceia)\n' +
     '• Segunda a Sexta (04 a 08/01): *19h30*\n' +
     '• Sábado (09/01): *19h*\n\n' +
     '📍 Rua Punta Del Este, 18 — Campo Grande, RJ\n' +
-    'Venha com sua família viver o algo novo de Deus em 2027!\n' +
+    'Não sabemos tudo o que encontraremos pelo caminho, mas sabemos quem estará conosco durante toda a caminhada: *JESUS!*\n' +
     'https://ibpm-carvalho-ramos.vercel.app',
 } as const;
 

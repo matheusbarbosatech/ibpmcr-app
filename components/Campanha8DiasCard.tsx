@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { View, Text, TouchableOpacity, Linking, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { CAMPANHA_8_DIAS, getEstadoCampanha8Dias } from '../lib/campanhaAtual';
+import { CAMPANHA_8_DIAS, TEMA_ANUAL_2027, getEstadoCampanha8Dias } from '../lib/campanhaAtual';
 import { AppIcon } from './ui';
 import { colors, spacing, radius, fonts } from '../theme/tokens';
 
@@ -35,7 +35,19 @@ export function Campanha8DiasCard() {
       </View>
 
       <Text style={styles.title}>{CAMPANHA_8_DIAS.titulo}</Text>
-      <Text style={styles.desc}>{CAMPANHA_8_DIAS.subtitulo}</Text>
+
+      <View style={styles.verseBox}>
+        <Text style={styles.verseText}>{TEMA_ANUAL_2027.versiculo}</Text>
+        <Text style={styles.verseRef}>— {TEMA_ANUAL_2027.referencia}</Text>
+      </View>
+
+      <Text style={styles.desc}>{TEMA_ANUAL_2027.paragrafo1}</Text>
+      <Text style={styles.descStrong}>
+        Estamos iniciando um novo ano, e não sabemos tudo o que encontraremos pelo caminho, mas
+        sabemos quem estará conosco durante toda a caminhada:{' '}
+        <Text style={styles.jesusHighlight}>JESUS!</Text>
+      </Text>
+      <Text style={styles.metaNote}>{CAMPANHA_8_DIAS.subtitulo}</Text>
 
       <View style={styles.schedWrap}>
         {CAMPANHA_8_DIAS.horarios.map((h) => {
@@ -132,10 +144,51 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FAF8F5',
   },
+  verseBox: {
+    borderLeftWidth: 3,
+    borderLeftColor: '#E7B86A',
+    backgroundColor: 'rgba(231, 184, 106, 0.1)',
+    borderTopRightRadius: radius.md,
+    borderBottomRightRadius: radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 3,
+  },
+  verseText: {
+    fontFamily: fonts.serif,
+    fontSize: 15.5,
+    lineHeight: 21,
+    fontStyle: 'italic',
+    color: '#F7DFAD',
+  },
+  verseRef: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+    color: 'rgba(250, 248, 245, 0.72)',
+    textTransform: 'uppercase',
+  },
   desc: {
     fontSize: 13,
-    lineHeight: 19,
-    color: 'rgba(250, 248, 245, 0.82)',
+    lineHeight: 19.5,
+    color: 'rgba(250, 248, 245, 0.86)',
+  },
+  descStrong: {
+    fontSize: 13,
+    lineHeight: 19.5,
+    color: '#FAF8F5',
+  },
+  jesusHighlight: {
+    fontWeight: '800',
+    color: '#F3D299',
+  },
+  metaNote: {
+    fontSize: 12,
+    lineHeight: 17.5,
+    color: 'rgba(250, 248, 245, 0.68)',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.1)',
+    paddingTop: 8,
   },
   schedWrap: {
     gap: 7,
